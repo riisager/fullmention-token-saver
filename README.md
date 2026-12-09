@@ -1,0 +1,192 @@
+# FullMention Token-Saver PoC ⚡️
+
+> **Why pay AI to write 4 long essays when "jersey numbers" give the exact same Share-of-Voice scoreboard for 95.6% fewer output tokens?**
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-06b6d4.svg)](./LICENSE)
+[![Runtime: Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Stateless_Zero--DB-f59e0b.svg)](./wrangler.jsonc)
+[![Validated: 360 Real AI Chats](https://img.shields.io/badge/Ground_Truth-360_Live_Chats_(94--99%25_Match)-10b981.svg)](./public/ground-truth-30.json)
+
+An open-source proof of concept showing how to measure **real, live-grounded AI Share of Voice** across **ChatGPT (`gpt-6.2-sol`)**, **Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)** at **~95% lower token and search-tool spend** — without sacrificing real-world accuracy.
+
+**No login. No database. No Stripe. Zero server-side API key storage.**
+
+![FullMention Visual Guide — Jersey Numbers vs. 4 Long Essays](./docs/screenshots/visual-guide-hero.png)
+
+---
+
+## 🧠 Explain It Like I'm 10 (The 15-Second Visual Idea)
+
+AI companies charge you for **every single word** the model writes, plus **every web search** it triggers.
+
+If you want to know who ChatGPT and Gemini recommend across **4 realistic buyer questions** per keyword (*Best overall? Best on a budget? Best for pros? Best website to buy today?*):
+
+```text
+❌ THE OLD EXPENSIVE WAY (4 Separate Chats = 4 Giant Walls of Text)
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Chat 1 ("Best overall?")    -> 3 web searches -> 1,480 words of fluff   │
+│ Chat 2 ("Best on budget?")  -> 4 web searches -> 1,390 words of fluff   │
+│ Chat 3 ("Best for pros?")   -> 4 web searches -> 1,520 words of fluff   │
+│ Chat 4 ("Where to buy?")    -> 3 web searches -> 1,450 words of fluff   │
+│ + Call 5 (JSON Extractor)   -> Reads all 4 essays just to count brands  │
+├─────────────────────────────────────────────────────────────────────────┤
+│ BILL FOR 1 KEYWORD: ~5,840 output tokens + 14 searches (~$708 / 1k kws) │
+└─────────────────────────────────────────────────────────────────────────┘
+
+✅ THE FULLMENTION TRICK (1 Web Search + "Jersey Numbers" = 6 Tiny Lines)
+┌─────────────────────────────────────────────────────────────────────────┐
+│ Step 1: Do ONE live web search & give every brand a jersey number ONCE: │
+│   D:1=Stripe@stripe.com#B,2=Adyen@adyen.com#B,3=Square@squareup.com#B,  │
+│     4=PayPal@paypal.com#B,5=Braintree@braintreepayments.com#B,          │
+│     6=Helcim@helcim.com#B,7=G2@g2.com#M                                 │
+│                                                                         │
+│ Step 2: Answer all 4 buyer questions using ONLY jersey numbers:         │
+│   A1:1>4>3>5    (Best overall)                                          │
+│   A2:6>3>1>4    (Best on a budget)                                      │
+│   A3:2>1>5>4    (Best for enterprise/pros)                              │
+│   A4:1>3>7>4    (Best websites to sign up / compare today)              │
+│                                                                         │
+│ Step 3: Read cited URLs straight from the API search receipt (0 words!) │
+├─────────────────────────────────────────────────────────────────────────┤
+│ BILL FOR 1 KEYWORD: ~176–232 output tokens + 1 search (~$36–$58 / 1k)   │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+```mermaid
+flowchart LR
+  KW["1 Keyword"] --> WS["1 Live Web Search"]
+  WS --> D["Line D: Assign Jersey Numbers (#1..#9)"]
+  D --> A["Lines A1..A4: Rank 4 Buyer Podiums (1>4>3>5)"]
+  WS --> META["API Grounding Metadata (0 Output Tokens)"]
+  A --> SOV["Calibrated Share of Voice %"]
+  META --> CIT["Cited Domains & Gap URLs"]
+```
+
+### How Jersey Numbers Turn Into "Share of Voice %"
+Being recommended **1st** matters far more than being 5th. Each podium position earns empirically calibrated rank-decay points (`#1 = 1.00`, `#2 = 0.66`, `#3 = 0.45`, `#4 = 0.31`, `#5 = 0.21`, `#6 = 0.14`), and every entity carries a role tag so review portals never pollute brand market share:
+- `#B` — **Brand / Product Maker / SaaS Platform** *(competes in Commercial SoV)*
+- `#P` — **Multi-Brand Retailer / Service Provider** *(competes in Commercial SoV)*
+- `#M` — **Marketplace / Review Portal** *(G2, Amazon, Reddit — tracked as Portal Share)*
+- `#S` — **Authority / Editorial / Standards Source** *(Allure, Gartner, PCI SSC — tracked as Authority SoV)*
+
+---
+
+## 🔬 Does the 6-Line Shortcut Match Real Long AI Chats? (Tested on 360 Live Chats)
+
+We didn't guess. We ran **360 real, unconstrained, full-text consumer chats** across `gpt-6.2-sol`, `gemini-4-carbon`, and `gemini-4-hydrogen` (30 stratified English keywords × 4 natural buyer prompts × 3 models) and compared the winners head-to-head against **90 single-call `Codebook v6` probes**.
+
+All 360 raw chat excerpts and 90 Codebook responses are committed in [`public/ground-truth-30.json`](./public/ground-truth-30.json) so anyone can audit or re-run the math.
+
+![Empirical Ground-Truth Proof — 360 Real Chats vs. 90 Codebook v6 Calls](./docs/screenshots/ground-truth-360-chats.png)
+
+### 1. Accuracy Across 3 Global Industries (`120 Real Chats` vs. `30 Shortcut Calls` per Industry)
+
+| Industry Benchmark Group | 120 Real Long Chats (Ground Truth SoV) | `Codebook v5` (Initial) | **`Codebook v6` (Fine-Tuned)** | Signed Bias (`v6` vs. Chats) | **Macro Market Cosine Similarity** |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| **💳 Fintech — `Stripe` (`stripe.com`)** | **31.4%** | 27.0% *(-4.4pp)* | **31.6%** | **+0.2 pp** | **98.74%** |
+| **💻 B2B SaaS — `HubSpot` (`hubspot.com`)** | **25.3%** | 23.3% *(-2.0pp)* | **23.4%** | **-1.9 pp** | **99.06%** |
+| **🧴 E-Commerce — `Sephora` (`sephora.com`)** | **8.4%** | 11.6% *(+3.2pp)* | **9.2%** | **+0.8 pp** | **94.01%** |
+
+### 2. Measured Token & Cost Savings (Actual OpenAI & Google `usage` Counters)
+
+| Metric (30 Keywords × 3 Models = 360 Buyer Prompts) | 360 Real Long Chats + JSON Extraction | 90 `Codebook v6` Calls | Measured Savings |
+| :--- | :---: | :---: | :---: |
+| **LLM API Calls** | `720` (`360` chats + `360` extractors) | **`90`** single-pass calls | **-87.5% API calls** |
+| **Live Web Search Tool Calls** | `1,457` searches | **`60`** locked searches | **-95.9% search calls** |
+| **Pure Text Output Tokens** | `471,845` tok (`1,311` / prompt) | **`20,843`** tok (**`58` / prompt**) | **-95.6% output tokens** |
+| **Total Generated Tokens (Text + Reasoning)** | `707,161` tok | **`32,458`** tok | **-95.4% generated tokens** |
+| **Cached Input Prefix Tokens** | `0` | **`188,938`** (`>1,024`-tok prefix cache) | **90–95% input cache hit** |
+| **Actual Measured Realtime Cost (30 Kws)** | **`$21.24`** (`$708` / 1,000 kws) | **`$1.77`** (`$58.90` / 1k live · `~$36` batch) | **-91.7% realtime cost** |
+
+### 3. Full 300-Keyword Live Benchmark (`900` Grounded API Calls · `3,600` Buyer Prompts)
+
+Every pre-loaded benchmark in the app ([`public/benchmarks-900-live.json`](./public/benchmarks-900-live.json)) comes from **100% real live OpenAI & Google API calls** (captured December 9, 2026 across `gpt-6.2-sol`, `gemini-4-carbon`, and `gemini-4-hydrogen`):
+
+![Live 100-Keyword Stripe Benchmark — 300 Grounded API Calls](./docs/screenshots/live-benchmark-stripe.png)
+
+| Full 100-Keyword Industry Group (`300` Live Probes / `1,200` Buyer Prompts Each) | Target Brand Commercial SoV | Pure Text Output Tokens | Avg Output / Buyer Prompt | Total Actual 3-Model Spend |
+| :--- | :---: | :---: | :---: | :---: |
+| **🧴 E-Commerce & Retail — `Sephora` (`100` keywords)** | **9.5%** | `77,793` tok | `65` tok / prompt | **`$6.18`** |
+| **💻 B2B SaaS & CRM — `HubSpot` (`100` keywords)** | **12.9%** | `68,076` tok | `57` tok / prompt | **`$5.77`** |
+| **💳 Fintech & Payment APIs — `Stripe` (`100` keywords)** | **24.8%** | `65,604` tok | `55` tok / prompt | **`$5.92`** |
+| **TOTAL (`300` Keywords · `900` Calls · `3,600` Prompts)** | — | **`211,473` tok** | **`59` tok / prompt** | **`$17.87`** *(vs. ~$212 naive)* |
+
+> 💡 **Free Gemini Bonus:** Every Google Gemini API key includes **5,000 free Google Search groundings/month**. Since each grounded call evaluates 4 buyer prompts, **1,000 keywords across both Gemini 4 Carbon & Hydrogen (`2,000` searches = `8,000` buyer prompts) incur `$0.00` in search fees!**
+
+---
+
+## 🔒 Zero-Storage BYOK Architecture (Test 1 to 1,000+ Keywords Safely)
+
+Want to test **100 or 1,000 of your own keywords** on the hosted demo or locally?
+
+1. **Zero Server Storage:** Your OpenAI (`sk-...`) or Gemini (`AIza...`) key lives **only in your browser tab's RAM** (React state). It is forwarded per single-keyword probe via `X-OpenAI-Key` / `X-Gemini-Key` to a ~190-line stateless Cloudflare Worker ([`src/worker/index.ts`](./src/worker/index.ts)) with **no database bindings, no cookies, and zero key logging**.
+2. **Browser Worker-Pool + `IndexedDB` Checkpointing:** Instead of a monolithic backend job that hits serverless timeouts, your browser runs `3x`–`10x` parallel probes with automatic `429/503` backoff and saves every finished probe to your browser's own **`IndexedDB`** — complete with **Pause, Resume, and CSV/JSON Export**.
+3. **Instant Demo Mode (0 Keys Required):** Includes **3 × 100-keyword English benchmarks** (`Sephora`, `HubSpot`, `Stripe` = 300 keywords / 3,600 buyer prompts) plus the **360 Real Chats Proof** viewer right out of the box.
+
+---
+
+## 🚀 Quickstart (30 Seconds)
+
+```bash
+git clone https://github.com/riisager/fullmention-token-saver.git
+cd fullmention-token-saver
+npm install
+
+# Run the 7 unit & empirical Ground-Truth benchmark tests
+npm test
+
+# Launch local Vite + Cloudflare Worker sandbox
+npm run dev
+```
+
+### Deploy Your Own Stateless Instance to Cloudflare Workers (Free Tier)
+
+Because there are **zero** D1 databases, Queues, or KV namespaces to provision, deploying to any free Cloudflare account is literally one command:
+
+```bash
+npm run deploy
+```
+
+---
+
+## 📂 Repository Structure
+
+```text
+src/
+├── shared/
+│   ├── prompt.ts              # Auditable >1,400-token Universal Grounded Codebook v6 prompt
+│   ├── parser.ts              # 6-line ID-Codebook decoder & rank-decay SoV calculator
+│   ├── channels.ts            # GPT-6.2 Sol + Gemini 4 Carbon/Hydrogen specs & cost math
+│   ├── aggregator.ts          # Real-time KPI, leaderboard & 0-token citation aggregator
+│   ├── benchmarks.ts          # 3 x 100-keyword English benchmark generator
+│   └── presets/               # Sephora (100 kws), HubSpot (100 kws) & Stripe (100 kws)
+├── worker/
+│   ├── engine.ts              # Native OpenAI /v1/responses + Gemini v1beta grounded execution
+│   └── index.ts               # 100% stateless Zero-Storage BYOK Hono Worker (~190 lines)
+└── react-app/
+    ├── components/
+    │   ├── VisualExplainerPage.tsx  # Interactive "Explain It Like I'm 10" default landing page
+    │   ├── GroundTruthPanel.tsx     # Side-by-side 360 Real Chats vs. 90 Codebook v6 viewer
+    │   └── Primitives.tsx           # FuLLMention UI components & slide-over drawer
+    ├── lib/idbStore.ts        # Browser IndexedDB checkpointing for 1,000+ keyword runs
+    └── App.tsx                # Main OSS application shell
+docs/
+└── screenshots/               # Visual Guide, 360-Chat Ground Truth & Live Benchmark screenshots
+public/
+├── benchmarks-900-live.json   # All 900 real live grounded Codebook v6 API responses (3 x 100 kws)
+└── ground-truth-30.json       # 360 real live consumer chat excerpts + 90 Codebook v6 outputs
+```
+
+---
+
+## 🏢 Open-Source PoC vs. FullMention Cloud
+
+This repository is the standalone **open-source engine & benchmark runner**. If you are an agency, CMO, or enterprise team needing:
+- Automated **Daily / Weekly Cloudflare Cron monitoring** & historical Share-of-Voice trend charts
+- **40–50% additional Overnight Batch discounts** (OpenAI `8h` Background Window + Gemini Batch Grounding)
+- **Multi-client Workspaces**, encrypted AES-256-GCM key vaults, team RBAC, signed webhooks, and **Remote MCP (`/mcp`)** for Claude & Cursor
+
+👉 Visit **[fullmention.com](https://fullmention.com)**
+
+## License
+
+MIT © [FullMention](https://fullmention.com)

@@ -1,0 +1,6 @@
+# Optional local fallback keys for CLI / local development ONLY.
+# In the hosted demo, leave these empty — users supply their own ephemeral BYOK keys
+# in browser memory via request headers (never stored, never logged).
+
+# OPENAI_API_KEY=sk-proj-...
+# GEMINI_API_KEY=AIzaSy...

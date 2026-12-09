@@ -1,0 +1,177 @@
+@import "tailwindcss";
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root {
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  --bg-app: light-dark(#f1f5f9, #090d16);
+  --bg-sidebar: light-dark(#ffffff, #0d1321);
+  --bg-surface: light-dark(#ffffff, #111827);
+  --bg-elevated: light-dark(#f1f5f9, #1a2335);
+  --bg-hover: light-dark(#e2e8f0, #1e293b);
+
+  --border-subtle: light-dark(rgba(15, 23, 42, 0.11), rgba(148, 163, 184, 0.14));
+  --border-strong: light-dark(rgba(15, 23, 42, 0.22), rgba(148, 163, 184, 0.28));
+
+  --text-primary: light-dark(#0f172a, #f8fafc);
+  --text-secondary: light-dark(#1e293b, #cbd5e1);
+  --text-muted: light-dark(#475569, #94a3b8);
+
+  --accent: light-dark(#0891b2, #06b6d4);
+  --accent-hover: light-dark(#0e7490, #22d3ee);
+  --accent-soft: light-dark(rgba(8, 145, 178, 0.1), rgba(6, 182, 212, 0.14));
+
+  --success: light-dark(#059669, #10b981);
+  --success-soft: light-dark(rgba(5, 150, 105, 0.1), rgba(16, 185, 129, 0.14));
+
+  --warning: light-dark(#d97706, #f59e0b);
+  --warning-soft: light-dark(rgba(217, 119, 6, 0.1), rgba(245, 158, 11, 0.14));
+
+  --danger: light-dark(#dc2626, #ef4444);
+  --danger-soft: light-dark(rgba(220, 38, 38, 0.1), rgba(239, 68, 68, 0.14));
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-sans);
+  background-color: var(--bg-app);
+  color: var(--text-primary);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-display);
+}
+
+code,
+pre,
+.font-mono {
+  font-family: var(--font-mono);
+}
+
+@keyframes llmGlow {
+  0%,
+  100% {
+    text-shadow: 0 0 4px rgba(34, 211, 238, 0.25), 0 0 10px rgba(6, 182, 212, 0.15);
+    filter: brightness(1);
+  }
+  50% {
+    text-shadow: 0 0 16px rgba(34, 211, 238, 0.95), 0 0 30px rgba(6, 182, 212, 0.65);
+    filter: brightness(1.3);
+  }
+}
+
+.animate-llm-glow {
+  animation: llmGlow 1.2s ease-in-out infinite;
+}
+
+@keyframes logoIconGlow {
+  0%,
+  100% {
+    box-shadow: 0 4px 14px rgba(6, 182, 212, 0.28);
+  }
+  50% {
+    box-shadow: 0 0 22px rgba(34, 211, 238, 0.72), 0 0 38px rgba(6, 182, 212, 0.35);
+  }
+}
+
+.animate-logo-squircle {
+  animation: logoIconGlow 1.2s ease-in-out infinite;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background-color: rgba(2, 6, 23, 0.58);
+  backdrop-filter: blur(3px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+dialog.slide-over-dialog[open] {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 auto;
+  width: min(760px, 95vw);
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  padding: 0;
+  border: none;
+  border-left: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  box-shadow: -16px 0 48px rgba(0, 0, 0, 0.28);
+}
+
+.data-table-region {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 12px;
+  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-surface);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.875rem;
+}
+
+.data-table thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 2;
+  background-color: var(--bg-elevated);
+}
+
+.data-table th {
+  text-align: left;
+  padding: 0.7rem 0.75rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 0.72rem 0.75rem;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  vertical-align: middle;
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover td {
+  background-color: var(--bg-hover);
+}
