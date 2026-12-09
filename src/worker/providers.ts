@@ -1,27 +1,27 @@
 /**
- * Stateless Grounded ID-Codebook Engine (Open-Source Proof of Concept).
+ * Grounded LLM Provider Clients & Native Metadata Decoders (OpenAI + Google Gemini).
  *
- * How FullMention cuts grounded AI Share of Voice token spend by ~95%:
- * 1. 4-in-1 Integer ID-Codebook Compression: Evaluates 4 realistic buyer prompts (A1..A4)
- *    on top of ONE live web search call in ~150 output tokens instead of 4 x ~850 verbose tokens.
- * 2. >=1,024-Token Static Prefix Caching: Triggers automatic 90–95% input prompt caching on
- *    OpenAI /v1/responses (`prompt_cache_key`) and Gemini 4 (`cachedContentTokenCount`).
- * 3. Zero-Output-Token Citation Extraction: Pulls fan-out search queries and cited source URLs
- *    directly from native provider grounding metadata (`web_search_call` / `groundingMetadata`).
+ * Implements the three token-saving optimizations at the provider wire layer:
+ * 1. Sends `UNIVERSAL_GROUNDED_CODEBOOK_PROMPT` (>1,400 tokens) as a static prefix with
+ *    `prompt_cache_key` (OpenAI) or `systemInstruction` (Gemini) to trigger 90–95% prefix caching.
+ * 2. Caps web search to a single grounded pass (`max_tool_calls: 1` / `google_search: {}`).
+ * 3. Extracts fan-out search queries and cited source URLs directly from native provider
+ *    grounding metadata (`web_search_call.action.sources` and `groundingMetadata.groundingChunks`)
+ *    at 0 generated output tokens.
  */
 
-import type { CitedSource } from "../shared/aggregator.ts";
-import { CHANNELS, computeActualCallCostUsd, type ChannelId } from "../shared/channels.ts";
 import {
+  CHANNELS,
   cleanDomain,
+  computeActualCallCostUsd,
   parseUniversalCodebookResponse,
+  UNIVERSAL_GROUNDED_CODEBOOK_PROMPT,
+  type ChannelId,
+  type CitedSource,
   type ParsedCodebookOutput,
-} from "../shared/parser.ts";
-import { UNIVERSAL_GROUNDED_CODEBOOK_PROMPT } from "../shared/prompt.ts";
+} from "../core/index.ts";
 
-export { UNIVERSAL_GROUNDED_CODEBOOK_PROMPT };
-
-export interface EngineRunInput {
+export interface ProviderProbeInput {
   keyword: string;
   country: string;
   language: string;
@@ -33,7 +33,7 @@ export interface EngineRunInput {
   isGeminiSearchFree: boolean;
 }
 
-export interface EngineRunOutput {
+export interface ProviderProbeOutput {
   parsed: ParsedCodebookOutput;
   rawText: string;
   fanoutQueries: string[];
@@ -45,25 +45,6 @@ export interface EngineRunOutput {
   searchCalls: number;
   costUsd: number;
   latencyMs: number;
-}
-
-function deduplicateSources(sources: CitedSource[]): CitedSource[] {
-  const seen = new Set<string>();
-  const out: CitedSource[] = [];
-  for (const s of sources) {
-    const dom = cleanDomain(s.domain || s.url);
-    if (!dom || dom.includes("vertexaisearch.cloud.google.com")) continue;
-    const key = s.url || dom;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({
-      domain: dom,
-      url: s.url,
-      title: (s.title || dom).slice(0, 140),
-    });
-    if (out.length >= 20) break;
-  }
-  return out;
 }
 
 export interface OpenAiResponsesRawPayload {
@@ -91,6 +72,65 @@ export interface OpenAiResponsesRawPayload {
   };
 }
 
+export interface GeminiGenerateContentRawPayload {
+  candidates?: Array<{
+    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
+    groundingMetadata?: {
+      webSearchQueries?: string[];
+      groundingChunks?: Array<{
+        web?: { uri?: string; title?: string; domain?: string };
+      }>;
+    };
+  }>;
+  usageMetadata?: {
+    promptTokenCount?: number;
+    cachedContentTokenCount?: number;
+    candidatesTokenCount?: number;
+    thoughtsTokenCount?: number;
+  };
+}
+
+function deduplicateSources(sources: CitedSource[]): CitedSource[] {
+  const seen = new Set<string>();
+  const out: CitedSource[] = [];
+  for (const s of sources) {
+    const dom = cleanDomain(s.domain || s.url);
+    if (!dom || dom.includes("vertexaisearch.cloud.google.com")) continue;
+    const key = s.url || dom;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({
+      domain: dom,
+      url: s.url,
+      title: (s.title || dom).slice(0, 140),
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+async function fetchWithTransientRetry(
+  url: string,
+  init: RequestInit,
+  label: string,
+  maxAttempts = 3
+): Promise<Response> {
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    const resp = await fetch(url, {
+      ...init,
+      signal: AbortSignal.timeout(90000),
+    });
+    if (resp.ok) return resp;
+    if ((resp.status === 429 || resp.status >= 500) && attempt < maxAttempts) {
+      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
+      continue;
+    }
+    const errText = await resp.text();
+    throw new Error(`${label} HTTP ${resp.status}: ${errText.slice(0, 240)}`);
+  }
+  throw new Error(`${label} failed after ${maxAttempts} attempts`);
+}
+
 export function parseOpenAiResponsePayload(
   data: OpenAiResponsesRawPayload,
   opts: {
@@ -100,7 +140,7 @@ export function parseOpenAiResponsePayload(
     ownedAliases: string[];
     latencyMs?: number;
   }
-): EngineRunOutput {
+): ProviderProbeOutput {
   let rawText = "";
   let searchCalls = 0;
   const fanoutQueries: string[] = [];
@@ -141,8 +181,9 @@ export function parseOpenAiResponsePayload(
 
   const inputTokens = data.usage?.input_tokens ?? 0;
   const cachedTokens = data.usage?.input_tokens_details?.cached_tokens ?? 0;
-  const outputTokens = data.usage?.output_tokens ?? 0;
+  const totalOutTokens = data.usage?.output_tokens ?? 0;
   const thoughtTokens = data.usage?.output_tokens_details?.reasoning_tokens ?? 0;
+  const textOutputTokens = Math.max(0, totalOutTokens - thoughtTokens);
 
   const parsed = parseUniversalCodebookResponse(
     rawText.trim(),
@@ -155,7 +196,7 @@ export function parseOpenAiResponsePayload(
     opts.channelId,
     inputTokens,
     cachedTokens,
-    Math.max(0, outputTokens - thoughtTokens),
+    textOutputTokens,
     thoughtTokens,
     searchCalls,
     false
@@ -168,90 +209,11 @@ export function parseOpenAiResponsePayload(
     citedSources: deduplicateSources(rawSources),
     inputTokens,
     cachedTokens,
-    outputTokens: Math.max(0, outputTokens - thoughtTokens),
+    outputTokens: textOutputTokens,
     thoughtTokens,
     searchCalls,
     costUsd,
     latencyMs: opts.latencyMs ?? 0,
-  };
-}
-
-async function fetchWithTransientRetry(
-  url: string,
-  init: RequestInit,
-  label: string,
-  maxAttempts = 3
-): Promise<Response> {
-  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const resp = await fetch(url, {
-      ...init,
-      signal: AbortSignal.timeout(90000),
-    });
-    if (resp.ok) return resp;
-    if ((resp.status === 429 || resp.status >= 500) && attempt < maxAttempts) {
-      await new Promise((r) => setTimeout(r, 1500 * attempt));
-      continue;
-    }
-    const errText = await resp.text();
-    throw new Error(`${label} HTTP ${resp.status}: ${errText.slice(0, 240)}`);
-  }
-  throw new Error(`${label} failed after ${maxAttempts} attempts`);
-}
-
-async function runOpenAiChannel(input: EngineRunInput): Promise<EngineRunOutput> {
-  const spec = CHANNELS[input.channelId];
-  const t0 = Date.now();
-
-  const userPrompt = `Search Topic / Keyword: "${input.keyword}"\nTarget Market / Country: ${input.country}\nUser Language: ${input.language}`;
-
-  const resp = await fetchWithTransientRetry(
-    "https://api.openai.com/v1/responses",
-    {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${input.apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: spec.model,
-        prompt_cache_key: `fm_oss_v6_${spec.model}`,
-        max_tool_calls: 1,
-        tools: [{ type: "web_search_preview", search_context_size: "low" }],
-        include: ["web_search_call.action.sources"],
-        input: [
-          { role: "developer", content: UNIVERSAL_GROUNDED_CODEBOOK_PROMPT },
-          { role: "user", content: userPrompt },
-        ],
-      }),
-    },
-    `OpenAI ${spec.model}`
-  );
-
-  const data = (await resp.json()) as OpenAiResponsesRawPayload;
-  return parseOpenAiResponsePayload(data, {
-    channelId: input.channelId,
-    targetDomain: input.targetDomain,
-    brandName: input.brandName,
-    ownedAliases: input.ownedAliases,
-    latencyMs: Date.now() - t0,
-  });
-}
-
-export interface GeminiGenerateContentRawPayload {
-  candidates?: Array<{
-    content?: { parts?: Array<{ text?: string; thought?: boolean }> };
-    groundingMetadata?: {
-      webSearchQueries?: string[];
-      groundingChunks?: Array<{
-        web?: { uri?: string; title?: string; domain?: string };
-      }>;
-    };
-  }>;
-  usageMetadata?: {
-    promptTokenCount?: number;
-    cachedContentTokenCount?: number;
-    candidatesTokenCount?: number;
-    thoughtsTokenCount?: number;
   };
 }
 
@@ -265,7 +227,7 @@ export function parseGeminiGenerateContentPayload(
     isGeminiSearchFree: boolean;
     latencyMs?: number;
   }
-): EngineRunOutput {
+): ProviderProbeOutput {
   const cand = data.candidates?.[0];
   const rawText = (cand?.content?.parts ?? [])
     .filter((p) => !p.thought && typeof p.text === "string")
@@ -335,10 +297,47 @@ export function parseGeminiGenerateContentPayload(
   };
 }
 
-async function runGeminiChannel(input: EngineRunInput): Promise<EngineRunOutput> {
+async function runOpenAiChannel(input: ProviderProbeInput): Promise<ProviderProbeOutput> {
   const spec = CHANNELS[input.channelId];
   const t0 = Date.now();
+  const userPrompt = `Search Topic / Keyword: "${input.keyword}"\nTarget Market / Country: ${input.country}\nUser Language: ${input.language}`;
 
+  const resp = await fetchWithTransientRetry(
+    "https://api.openai.com/v1/responses",
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${input.apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: spec.model,
+        prompt_cache_key: `fm_oss_v6_${spec.model}`,
+        max_tool_calls: 1,
+        tools: [{ type: "web_search_preview", search_context_size: "low" }],
+        include: ["web_search_call.action.sources"],
+        input: [
+          { role: "developer", content: UNIVERSAL_GROUNDED_CODEBOOK_PROMPT },
+          { role: "user", content: userPrompt },
+        ],
+      }),
+    },
+    `OpenAI ${spec.model}`
+  );
+
+  const data = (await resp.json()) as OpenAiResponsesRawPayload;
+  return parseOpenAiResponsePayload(data, {
+    channelId: input.channelId,
+    targetDomain: input.targetDomain,
+    brandName: input.brandName,
+    ownedAliases: input.ownedAliases,
+    latencyMs: Date.now() - t0,
+  });
+}
+
+async function runGeminiChannel(input: ProviderProbeInput): Promise<ProviderProbeOutput> {
+  const spec = CHANNELS[input.channelId];
+  const t0 = Date.now();
   const userPrompt = `Search Topic / Keyword: "${input.keyword}"\nTarget Market / Country: ${input.country}\nUser Language: ${input.language}`;
 
   const resp = await fetchWithTransientRetry(
@@ -380,10 +379,9 @@ async function runGeminiChannel(input: EngineRunInput): Promise<EngineRunOutput>
   });
 }
 
-export async function executeChannelProbe(input: EngineRunInput): Promise<EngineRunOutput> {
+export async function executeChannelProbe(
+  input: ProviderProbeInput
+): Promise<ProviderProbeOutput> {
   const spec = CHANNELS[input.channelId];
-  if (spec.provider === "openai") {
-    return runOpenAiChannel(input);
-  }
-  return runGeminiChannel(input);
+  return spec.provider === "openai" ? runOpenAiChannel(input) : runGeminiChannel(input);
 }

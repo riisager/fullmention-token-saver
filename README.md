@@ -131,8 +131,9 @@ git clone https://github.com/riisager/fullmention-token-saver.git
 cd fullmention-token-saver
 npm install
 
-# Run the 7 unit & empirical Ground-Truth benchmark tests
+# Run the 12 unit & empirical Ground-Truth benchmark tests
 npm test
+npm run typecheck
 
 # Launch local Vite + Cloudflare Worker sandbox
 npm run dev
@@ -150,27 +151,38 @@ npm run deploy
 
 ## 📂 Repository Structure
 
+Clean 4-layer separation (`src/core` has zero Cloudflare, Node, or React imports so you can drop the parser, prompt, and Share-of-Voice math straight into any TypeScript project):
+
 ```text
 src/
-├── shared/
+├── core/                      # Portable, zero-dependency Token-Saver algorithm
+│   ├── types.ts               # Canonical domain types (Codebook, SoV, Channels, KPIs)
 │   ├── prompt.ts              # Auditable >1,400-token Universal Grounded Codebook v6 prompt
 │   ├── parser.ts              # 6-line ID-Codebook decoder & rank-decay SoV calculator
 │   ├── channels.ts            # GPT-6.2 Sol + Gemini 4 Carbon/Hydrogen specs & cost math
-│   ├── aggregator.ts          # Real-time KPI, leaderboard & 0-token citation aggregator
-│   ├── benchmarks.ts          # 3 x 100-keyword English benchmark generator
-│   └── presets/               # Sephora (100 kws), HubSpot (100 kws) & Stripe (100 kws)
-├── worker/
-│   ├── engine.ts              # Native OpenAI /v1/responses + Gemini v1beta grounded execution
-│   └── index.ts               # 100% stateless Zero-Storage BYOK Hono Worker (~190 lines)
-└── react-app/
-    ├── components/
-    │   ├── VisualExplainerPage.tsx  # Interactive "Explain It Like I'm 10" default landing page
-    │   ├── GroundTruthPanel.tsx     # Side-by-side 360 Real Chats vs. 90 Codebook v6 viewer
-    │   └── Primitives.tsx           # FuLLMention UI components & slide-over drawer
-    ├── lib/idbStore.ts        # Browser IndexedDB checkpointing for 1,000+ keyword runs
-    └── App.tsx                # Main OSS application shell
-docs/
-└── screenshots/               # Visual Guide, 360-Chat Ground Truth & Live Benchmark screenshots
+│   ├── aggregator.ts          # Multi-probe KPI, leaderboard & 0-token citation aggregator
+│   └── index.ts               # Public barrel export for embedding in any TS runtime
+├── benchmarks/                # 100% real API datasets (zero synthetic PRNG code)
+│   ├── catalog/               # Pure 100-keyword catalogs: sephora.ts, hubspot.ts, stripe.ts
+│   ├── presets.ts             # Hydrates all 900 real live API calls through core/parser.ts
+│   └── groundTruth.ts         # 30-keyword / 360-real-chat Ground-Truth validation metadata
+├── worker/                    # 100% Stateless Zero-Storage BYOK Cloudflare Worker
+│   ├── providers.ts           # OpenAI /v1/responses + Gemini :generateContent + 0-tok citations
+│   └── index.ts               # Hono routes (/api/health, /api/estimate, /api/verify-key, /api/probe)
+└── app/                       # Modular React 19 UI (every file single-responsibility)
+    ├── pages/
+    │   ├── VisualGuidePage.tsx    # Default landing: "Explain It Like I'm 10" interactive guide
+    │   ├── BenchmarkPage.tsx      # 3 x 100-kw Token Scoreboard, SoV Leaderboards & Citation Gaps
+    │   ├── GroundTruthPage.tsx    # Side-by-side 360 Real Chats vs. 90 Codebook v6 Proof
+    │   ├── MatrixPage.tsx         # Filterable 300-row Raw 6-Line Codebook Matrix
+    │   ├── LiveRunnerPage.tsx     # Browser-RAM BYOK keys + 1..2,500-kw parallel worker-pool
+    │   └── ArchitecturePage.tsx   # 3 Engineering Pillars, CLI quickstart & full Codebook v6 prompt
+    ├── components/            # BrandLogo, Primitives, Sidebar & CodebookDrawer inspector
+    ├── hooks/                 # useTheme & useByokRunner (worker-pool + IndexedDB checkpoints)
+    ├── lib/                   # idbStore.ts & CSV/JSON exporters
+    └── App.tsx                # Lean top-level application shell
+tests/                         # Focused Vitest suite: parser, providers, worker & live benchmarks
+docs/screenshots/              # Visual Guide, 360-Chat Ground Truth & Live Benchmark screenshots
 public/
 ├── benchmarks-900-live.json   # All 900 real live grounded Codebook v6 API responses (3 x 100 kws)
 └── ground-truth-30.json       # 360 real live consumer chat excerpts + 90 Codebook v6 outputs

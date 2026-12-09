@@ -1,32 +1,11 @@
 /**
- * Consumer AI Surfaces, Grounded Model Specs & Token-Savings Calculators (December 2026).
+ * Consumer AI Surface Specifications & Token/Cost Calculators.
  *
- * - ChatGPT App         -> gpt-6.2-sol       + Native OpenAI Web Search (low context, max_tool_calls=1)
- * - Gemini App          -> gemini-4-carbon   + Native Google Search Grounding (thinkingLevel: LOW)
- * - Google AI Overviews -> gemini-4-hydrogen + Native Google Search Grounding (thinkingLevel: LOW)
+ * Token averages and naive verbose baselines are empirically calibrated from
+ * 900 live Codebook v6 calls and 360 unconstrained Ground-Truth consumer chats.
  */
 
-export type ChannelId = "chatgpt_app" | "gemini_app" | "ai_overviews";
-export type ProviderId = "openai" | "gemini";
-
-export interface ChannelSpec {
-  id: ChannelId;
-  label: string;
-  shortLabel: string;
-  provider: ProviderId;
-  model: string;
-  description: string;
-  inputUsdPer1M: number;
-  cachedInputUsdPer1M: number;
-  outputUsdPer1M: number;
-  searchFeeUsdPerCall: number;
-  avgInputTokens: number;
-  avgCachedTokens: number;
-  avgOutputPlusThoughtTokens: number;
-  simulatedPromptsPerCall: number;
-  naiveOutputTokensPer4Prompts: number;
-  naiveCostUsdPer4Prompts: number;
-}
+import type { ChannelId, ChannelSpec, CostEstimateBreakdown } from "./types.ts";
 
 export const CHANNELS: Record<ChannelId, ChannelSpec> = {
   chatgpt_app: {
@@ -44,7 +23,6 @@ export const CHANNELS: Record<ChannelId, ChannelSpec> = {
     avgCachedTokens: 6070,
     avgOutputPlusThoughtTokens: 350,
     simulatedPromptsPerCall: 4,
-    // Measured across 360 live Ground-Truth consumer chats + JSON extractions
     naiveOutputTokensPer4Prompts: 7850,
     naiveCostUsdPer4Prompts: 0.29,
   },
@@ -88,27 +66,6 @@ export const CHANNELS: Record<ChannelId, ChannelSpec> = {
 
 export const ALL_CHANNEL_IDS: ChannelId[] = ["chatgpt_app", "gemini_app", "ai_overviews"];
 
-export interface CostEstimateBreakdown {
-  keywordCount: number;
-  channels: ChannelId[];
-  totalApiCalls: number;
-  totalSimulatedBuyerPrompts: number;
-  openaiCalls: number;
-  geminiCalls: number;
-  geminiFreeSearchesCovered: number;
-  geminiBillableSearches: number;
-  openaiTokenCostUsd: number;
-  openaiSearchCostUsd: number;
-  geminiTokenCostUsd: number;
-  geminiSearchCostUsd: number;
-  totalEstimatedUsd: number;
-  estimatedOutputTokens: number;
-  naiveOutputTokens: number;
-  naiveFullVerboseEquivalentUsd: number;
-  tokenSavingsPercent: number;
-  costSavingsPercent: number;
-}
-
 export function estimateScanCost(
   keywordCount: number,
   channels: ChannelId[],
@@ -126,6 +83,7 @@ export function estimateScanCost(
   for (const chId of channels) {
     const spec = CHANNELS[chId];
     if (!spec) continue;
+
     const uncachedIn = Math.max(0, spec.avgInputTokens - spec.avgCachedTokens);
     const tokenPerCall =
       (uncachedIn * spec.inputUsdPer1M +

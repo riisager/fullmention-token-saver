@@ -1,10 +1,12 @@
 /**
- * Summary metrics & types for the empirically captured 30-Keyword / 360-Chat Ground-Truth Validation
- * (full transcript & 90-probe dataset served from `/ground-truth-30.json`).
+ * Summary Metrics & Types for the 30-Keyword / 360-Chat Empirical Ground-Truth Validation.
+ *
+ * Full unedited consumer chat transcripts and 90 paired `Codebook v6` responses
+ * are served from `/ground-truth-30.json`.
  */
 
-import type { ChannelId } from "./channels.ts";
-import type { EntityRole, ScoredEntity } from "./parser.ts";
+import type { ChannelId, CitedSource, EntityRole, ScoredEntity } from "../core/types.ts";
+import type { BenchmarkPresetId } from "./presets.ts";
 
 export interface GtChatTranscriptItem {
   angle: "A1" | "A2" | "A3" | "A4";
@@ -17,7 +19,7 @@ export interface GtChatTranscriptItem {
 
 export interface GroundTruthValidationPair {
   id: string;
-  groupId: "ecommerce_sephora" | "saas_hubspot" | "fintech_stripe";
+  groupId: BenchmarkPresetId;
   groupName: string;
   brandName: string;
   targetDomain: string;
@@ -39,12 +41,12 @@ export interface GroundTruthValidationPair {
   cbAngles: Record<string, string[]>;
   cbEntities: ScoredEntity[];
   cbFanoutQueries: string[];
-  cbCitedSources: Array<{ domain: string; url: string; title: string }>;
+  cbCitedSources: CitedSource[];
   gtChats: GtChatTranscriptItem[];
 }
 
 export interface GroundTruthGroupSummary {
-  groupId: "ecommerce_sephora" | "saas_hubspot" | "fintech_stripe";
+  groupId: BenchmarkPresetId;
   groupName: string;
   brandName: string;
   targetDomain: string;
@@ -80,7 +82,7 @@ export interface GroundTruthBenchmarkPayload {
   pairs: GroundTruthValidationPair[];
 }
 
-export const GROUND_TRUTH_HEADLINE = {
+export const GROUND_TRUTH_HEADLINE: Omit<GroundTruthBenchmarkPayload, "pairs"> = {
   capturedAt: "2026-12-08",
   totals: {
     keywordsEvaluated: 30,
@@ -102,7 +104,7 @@ export const GROUND_TRUTH_HEADLINE = {
   },
   groupSummaries: [
     {
-      groupId: "ecommerce_sephora" as const,
+      groupId: "ecommerce_sephora",
       groupName: "E-Commerce (Sephora)",
       brandName: "Sephora",
       targetDomain: "sephora.com",
@@ -114,7 +116,7 @@ export const GROUND_TRUTH_HEADLINE = {
       macroCosinePercent: 94.01,
     },
     {
-      groupId: "saas_hubspot" as const,
+      groupId: "saas_hubspot",
       groupName: "B2B SaaS (HubSpot)",
       brandName: "HubSpot",
       targetDomain: "hubspot.com",
@@ -126,7 +128,7 @@ export const GROUND_TRUTH_HEADLINE = {
       macroCosinePercent: 99.06,
     },
     {
-      groupId: "fintech_stripe" as const,
+      groupId: "fintech_stripe",
       groupName: "Fintech (Stripe)",
       brandName: "Stripe",
       targetDomain: "stripe.com",

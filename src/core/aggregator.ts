@@ -1,105 +1,22 @@
 /**
- * Client & Server Shared Benchmark Aggregator.
+ * Multi-Probe Benchmark Aggregator.
  *
- * Aggregates any array of ProbeResultRows (e.g., 300 rows from a 100-keyword x 3-surface preset
- * OR 3,000 live streaming rows from a 1,000-keyword BYOK run in IndexedDB) into real-time
- * Share of Voice leaderboards, Token-Savings Benchmarks, and 0-token Grounding Citation Gaps.
+ * Rolls up any list of `ProbeResultRow[]` (from pre-captured live benchmarks or streaming
+ * browser IndexedDB runs) into Share-of-Voice leaderboards, token-savings KPIs, and
+ * zero-output-token grounding citation gap rankings.
  */
 
-import { CHANNELS, type ChannelId } from "./channels.ts";
-import { cleanDomain, type EntityRole, type IntentType, type ScoredEntity } from "./parser.ts";
-
-export interface CitedSource {
-  domain: string;
-  url: string;
-  title: string;
-}
-
-export interface ProbeResultRow {
-  id: string;
-  keyword: string;
-  cluster: string;
-  channel: ChannelId;
-  model: string;
-  status: "completed" | "failed";
-  intent: IntentType;
-  rawText: string;
-  angles: Record<string, string[]>;
-  entities: ScoredEntity[];
-  fanoutQueries: string[];
-  citedSources: CitedSource[];
-  targetCommercialSov: number;
-  targetAuthoritySov: number;
-  aggregatorSov: number;
-  inputTokens: number;
-  cachedTokens: number;
-  outputTokens: number;
-  thoughtTokens: number;
-  searchCalls: number;
-  costUsd: number;
-  latencyMs: number;
-  errorMsg?: string;
-}
-
-export interface LeaderboardEntry {
-  canonicalKey: string;
-  name: string;
-  domain: string;
-  role: EntityRole;
-  sovPercent: number;
-  presencePercent: number;
-  probeAppearances: number;
-  bestRank: number;
-  isTarget: boolean;
-}
-
-export interface CitationOpportunity {
-  domain: string;
-  sampleUrl: string;
-  totalCitations: number;
-  gapCitations: number;
-  sampleKeywords: string[];
-}
-
-export interface ChannelRollup {
-  channelId: ChannelId;
-  label: string;
-  model: string;
-  completedProbes: number;
-  commercialSov: number;
-  avgOutputTokens: number;
-  avgLatencyMs: number;
-  costUsd: number;
-}
-
-export interface AggregatedBenchmark {
-  kpis: {
-    commercialSov: number;
-    authoritySov: number;
-    aggregatorSov: number;
-    keywordCoveragePercent: number;
-    uniqueKeywords: number;
-    completedProbes: number;
-    evaluatedBuyerPrompts: number;
-    totalInputTokens: number;
-    totalCachedTokens: number;
-    totalOutputTokens: number;
-    totalThoughtTokens: number;
-    avgOutputTokensPerProbe: number;
-    avgOutputTokensPerPrompt: number;
-    actualSpendUsd: number;
-    naiveOutputTokens: number;
-    naiveSpendUsd: number;
-    tokenReductionPercent: number;
-    costSavingsPercent: number;
-  };
-  channelBreakdown: ChannelRollup[];
-  commercialLeaderboard: LeaderboardEntry[];
-  authorityLeaderboard: LeaderboardEntry[];
-  aggregatorLeaderboard: LeaderboardEntry[];
-  citationOpportunities: CitationOpportunity[];
-  filteredRows: ProbeResultRow[];
-}
+import { ALL_CHANNEL_IDS, CHANNELS } from "./channels.ts";
+import { cleanDomain } from "./parser.ts";
+import type {
+  AggregatedBenchmark,
+  ChannelId,
+  ChannelRollup,
+  CitationOpportunity,
+  EntityRole,
+  LeaderboardEntry,
+  ProbeResultRow,
+} from "./types.ts";
 
 export function aggregateProbeResults(
   allRows: ProbeResultRow[],
@@ -170,8 +87,8 @@ export function aggregateProbeResults(
     totalThoughtTokens += row.thoughtTokens;
     actualSpendUsd += row.costUsd;
 
-    naiveOutputTokens += spec?.naiveOutputTokensPer4Prompts ?? 3400;
-    naiveSpendUsd += spec?.naiveCostUsdPer4Prompts ?? 0.35;
+    naiveOutputTokens += spec?.naiveOutputTokensPer4Prompts ?? 7850;
+    naiveSpendUsd += spec?.naiveCostUsdPer4Prompts ?? 0.24;
 
     if (row.targetCommercialSov > 0 || row.targetAuthoritySov > 0) {
       coveredKeywordsSet.add(row.keyword.toLowerCase());
@@ -280,7 +197,9 @@ export function aggregateProbeResults(
     }
   }
 
-  commercialLeaderboard.sort((a, b) => b.sovPercent - a.sovPercent || b.presencePercent - a.presencePercent);
+  commercialLeaderboard.sort(
+    (a, b) => b.sovPercent - a.sovPercent || b.presencePercent - a.presencePercent
+  );
   authorityLeaderboard.sort((a, b) => b.sovPercent - a.sovPercent);
   aggregatorLeaderboard.sort((a, b) => b.sovPercent - a.sovPercent);
 
@@ -295,9 +214,7 @@ export function aggregateProbeResults(
       sampleKeywords: Array.from(c.keywords),
     }));
 
-  // Per-channel rollup (filtered by clusterFilter if set, across all 3 channels)
-  const channelIds: ChannelId[] = ["chatgpt_app", "gemini_app", "ai_overviews"];
-  const channelBreakdown: ChannelRollup[] = channelIds.map((chId) => {
+  const channelBreakdown: ChannelRollup[] = ALL_CHANNEL_IDS.map((chId) => {
     const chRows = completedAll.filter(
       (r) => r.channel === chId && (clusterFilter === "all" || r.cluster === clusterFilter)
     );

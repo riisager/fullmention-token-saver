@@ -1,16 +1,21 @@
 /**
- * FullMention Token-Saver PoC — 100% Stateless Zero-Storage BYOK Cloudflare Worker.
+ * FullMention Token-Saver — 100% Stateless Zero-Storage BYOK Cloudflare Worker.
  *
- * Security & Privacy Guarantee:
- * - Zero database bindings, zero cookies, zero accounts, zero key storage.
- * - Ephemeral BYOK keys sent via `X-OpenAI-Key` / `X-Gemini-Key` headers exist ONLY in
- *   the isolate's request scope to forward the grounded LLM call and are NEVER logged or persisted.
+ * Security & Privacy Architecture:
+ * - Zero database bindings (no D1, no KV, no R2, no Queues), zero cookies, zero accounts.
+ * - Ephemeral BYOK keys sent via `X-OpenAI-Key` / `X-Gemini-Key` HTTP headers exist ONLY
+ *   in the isolate's request scope to forward the grounded LLM call and are NEVER logged,
+ *   cached, or persisted anywhere.
  */
 
 import { Hono } from "hono";
-import type { ProbeResultRow } from "../shared/aggregator.ts";
-import { CHANNELS, estimateScanCost, type ChannelId } from "../shared/channels.ts";
-import { executeChannelProbe } from "./engine.ts";
+import {
+  CHANNELS,
+  estimateScanCost,
+  type ChannelId,
+  type ProbeResultRow,
+} from "../core/index.ts";
+import { executeChannelProbe } from "./providers.ts";
 
 interface OptionalLocalEnv {
   OPENAI_API_KEY?: string;
@@ -48,9 +53,8 @@ app.post("/api/estimate", async (c) => {
 
 app.post("/api/verify-key", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { provider?: "openai" | "gemini" };
-  const provider = body.provider;
 
-  if (provider === "openai") {
+  if (body.provider === "openai") {
     const key = (c.req.header("X-OpenAI-Key") || c.env?.OPENAI_API_KEY || "").trim();
     if (!key) return c.json({ ok: false, error: "Missing X-OpenAI-Key header." }, 400);
     const resp = await fetch("https://api.openai.com/v1/models", {
@@ -63,7 +67,7 @@ app.post("/api/verify-key", async (c) => {
     return c.json({ ok: true, provider: "openai", model: CHANNELS.chatgpt_app.model });
   }
 
-  if (provider === "gemini") {
+  if (body.provider === "gemini") {
     const key = (c.req.header("X-Gemini-Key") || c.env?.GEMINI_API_KEY || "").trim();
     if (!key) return c.json({ ok: false, error: "Missing X-Gemini-Key header." }, 400);
     const resp = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=5", {

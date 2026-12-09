@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { CheckCircle2, Eye, MessageSquareText, Search } from "lucide-react";
-import type { ChannelId } from "../../shared/channels.ts";
 import {
   GROUND_TRUTH_HEADLINE,
   type GroundTruthBenchmarkPayload,
   type GroundTruthValidationPair,
-} from "../../shared/groundTruthSummary.ts";
+} from "../../benchmarks/index.ts";
 import {
   KpiCard,
   SavingsPill,
@@ -13,13 +12,8 @@ import {
   SlideOverDrawer,
   StatusBadge,
   SurfaceCard,
-} from "./Primitives.tsx";
-
-const CHANNEL_BADGE: Record<ChannelId, { label: string; tone: "success" | "accent" | "neutral" }> = {
-  chatgpt_app: { label: "ChatGPT App", tone: "success" },
-  gemini_app: { label: "Gemini App", tone: "accent" },
-  ai_overviews: { label: "AI Overviews", tone: "neutral" },
-};
+} from "../components/Primitives.tsx";
+import { CHANNEL_UI } from "../constants.ts";
 
 const ANGLE_TITLE: Record<string, string> = {
   A1: "P1 · Mainstream Best-Overall",
@@ -28,7 +22,7 @@ const ANGLE_TITLE: Record<string, string> = {
   A4: "P4 · Ready-to-Buy / Trusted Websites",
 };
 
-export default function GroundTruthPanel({
+export function GroundTruthPage({
   payload,
 }: {
   payload: GroundTruthBenchmarkPayload | null;
@@ -38,10 +32,14 @@ export default function GroundTruthPanel({
   const [query, setQuery] = useState("");
   const [selectedPair, setSelectedPair] = useState<GroundTruthValidationPair | null>(null);
 
-  const summary = payload ?? {
-    ...GROUND_TRUTH_HEADLINE,
-    pairs: [],
-  };
+  const summary = useMemo<GroundTruthBenchmarkPayload>(
+    () =>
+      payload ?? {
+        ...GROUND_TRUTH_HEADLINE,
+        pairs: [],
+      },
+    [payload]
+  );
 
   const filteredPairs = useMemo(() => {
     return summary.pairs.filter((p) => {
@@ -65,7 +63,10 @@ export default function GroundTruthPanel({
             <StatusBadge tone="success">Live Captured · {summary.capturedAt}</StatusBadge>
           </div>
           <p className="text-sm mt-1 m-0" style={{ color: "var(--text-muted)" }}>
-            Head-to-head validation comparing <strong>360 unconstrained full-text consumer AI chats</strong> (4 natural prompts × 30 stratified keywords × 3 models) against <strong>90 single-call Universal Codebook v6 probes</strong>.
+            Head-to-head validation comparing{" "}
+            <strong>360 unconstrained full-text consumer AI chats</strong> (4 natural prompts × 30
+            stratified keywords × 3 models) against{" "}
+            <strong>90 single-call Universal Codebook v6 probes</strong>.
           </p>
         </div>
 
@@ -121,18 +122,30 @@ export default function GroundTruthPanel({
             <div className="mt-3 grid grid-cols-3 gap-2 text-center">
               <div
                 className="rounded-xl p-2.5 border"
-                style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
               >
-                <div className="text-[10px] font-bold uppercase" style={{ color: "var(--text-muted)" }}>
+                <div
+                  className="text-[10px] font-bold uppercase"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   120 Real Chats
                 </div>
                 <div className="mt-1 text-lg font-extrabold font-mono">{g.gtTargetSov}%</div>
               </div>
               <div
                 className="rounded-xl p-2.5 border"
-                style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--border-subtle)" }}
+                style={{
+                  backgroundColor: "var(--bg-elevated)",
+                  borderColor: "var(--border-subtle)",
+                }}
               >
-                <div className="text-[10px] font-bold uppercase" style={{ color: "var(--text-muted)" }}>
+                <div
+                  className="text-[10px] font-bold uppercase"
+                  style={{ color: "var(--text-muted)" }}
+                >
                   Codebook v5
                 </div>
                 <div
@@ -144,9 +157,15 @@ export default function GroundTruthPanel({
               </div>
               <div
                 className="rounded-xl p-2.5 border"
-                style={{ backgroundColor: "var(--accent-soft)", borderColor: "var(--accent)" }}
+                style={{
+                  backgroundColor: "var(--accent-soft)",
+                  borderColor: "var(--accent)",
+                }}
               >
-                <div className="text-[10px] font-bold uppercase" style={{ color: "var(--accent)" }}>
+                <div
+                  className="text-[10px] font-bold uppercase"
+                  style={{ color: "var(--accent)" }}
+                >
                   Codebook v6
                 </div>
                 <div
@@ -157,7 +176,10 @@ export default function GroundTruthPanel({
                 </div>
               </div>
             </div>
-            <div className="mt-2.5 flex items-center justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
+            <div
+              className="mt-2.5 flex items-center justify-between text-[11px]"
+              style={{ color: "var(--text-muted)" }}
+            >
               <span>
                 Signed Bias:{" "}
                 <strong style={{ color: "var(--text-primary)" }}>
@@ -230,7 +252,7 @@ export default function GroundTruthPanel({
           </thead>
           <tbody>
             {filteredPairs.map((p) => {
-              const badge = CHANNEL_BADGE[p.channel];
+              const badge = CHANNEL_UI[p.channel];
               return (
                 <tr
                   key={p.id}
@@ -248,7 +270,10 @@ export default function GroundTruthPanel({
                   <td>
                     <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
                   </td>
-                  <td className="font-mono text-xs font-bold whitespace-nowrap" style={{ textAlign: "right" }}>
+                  <td
+                    className="font-mono text-xs font-bold whitespace-nowrap"
+                    style={{ textAlign: "right" }}
+                  >
                     {p.gtTargetSov.toFixed(1)}%
                   </td>
                   <td
@@ -261,7 +286,8 @@ export default function GroundTruthPanel({
                     className="font-mono text-xs whitespace-nowrap"
                     style={{ textAlign: "right", color: "var(--text-muted)" }}
                   >
-                    {p.gtTotalOutputTokens.toLocaleString("en-US")} tok (${p.gtTotalCostUsd.toFixed(3)})
+                    {p.gtTotalOutputTokens.toLocaleString("en-US")} tok ($
+                    {p.gtTotalCostUsd.toFixed(3)})
                   </td>
                   <td
                     className="font-mono text-xs font-bold whitespace-nowrap"
@@ -284,9 +310,9 @@ export default function GroundTruthPanel({
         subtitle={
           selectedPair ? (
             <span>
-              {selectedPair.groupName} · {CHANNEL_BADGE[selectedPair.channel].label} (
-              {selectedPair.model}) · 4 Real Chats SoV: <strong>{selectedPair.gtTargetSov}%</strong>{" "}
-              vs. Codebook v6:{" "}
+              {selectedPair.groupName} · {CHANNEL_UI[selectedPair.channel].label} (
+              {selectedPair.model}) · 4 Real Chats SoV:{" "}
+              <strong>{selectedPair.gtTargetSov}%</strong> vs. Codebook v6:{" "}
               <strong style={{ color: "var(--accent)" }}>{selectedPair.cbTargetSov}%</strong>
             </span>
           ) : undefined
@@ -299,7 +325,10 @@ export default function GroundTruthPanel({
               style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--accent)" }}
             >
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--accent)" }}>
+                <span
+                  className="text-xs font-extrabold uppercase tracking-wider"
+                  style={{ color: "var(--accent)" }}
+                >
                   1 Single Codebook v6 Call ({selectedPair.cbOutputTokens} Text Output Tokens · $
                   {selectedPair.cbCostUsd.toFixed(4)})
                 </span>
@@ -331,7 +360,9 @@ export default function GroundTruthPanel({
                   className="text-xs font-bold uppercase tracking-wider m-0"
                   style={{ color: "var(--text-muted)" }}
                 >
-                  4 Real Unconstrained Consumer Chats ({selectedPair.gtTotalOutputTokens.toLocaleString("en-US")} Gen Tokens · ${selectedPair.gtTotalCostUsd.toFixed(3)})
+                  4 Real Unconstrained Consumer Chats (
+                  {selectedPair.gtTotalOutputTokens.toLocaleString("en-US")} Gen Tokens · $
+                  {selectedPair.gtTotalCostUsd.toFixed(3)})
                 </h4>
               </div>
 
@@ -349,7 +380,10 @@ export default function GroundTruthPanel({
                       <span className="text-xs font-bold" style={{ color: "var(--accent)" }}>
                         {ANGLE_TITLE[ch.angle] ?? ch.angle}
                       </span>
-                      <span className="font-mono text-[11px]" style={{ color: "var(--text-muted)" }}>
+                      <span
+                        className="font-mono text-[11px]"
+                        style={{ color: "var(--text-muted)" }}
+                      >
                         {ch.outputTokens} text + {ch.thoughtTokens} thought tok
                       </span>
                     </div>
@@ -371,11 +405,17 @@ export default function GroundTruthPanel({
                             color: "var(--text-primary)",
                           }}
                         >
-                          <span className="font-mono text-[10px]" style={{ color: "var(--text-muted)" }}>
+                          <span
+                            className="font-mono text-[10px]"
+                            style={{ color: "var(--text-muted)" }}
+                          >
                             #{idx + 1}
                           </span>
                           {ent.name}
-                          <span className="font-mono text-[10px]" style={{ color: "var(--accent)" }}>
+                          <span
+                            className="font-mono text-[10px]"
+                            style={{ color: "var(--accent)" }}
+                          >
                             #{ent.role}
                           </span>
                         </span>

@@ -1,13 +1,12 @@
 /**
- * >1,400-token static system prompt in neutral global English ("Universal Grounded Codebook v6").
+ * Universal Grounded Codebook v6 System Prompt (>1,400 static prefix tokens).
  *
- * Calibrated empirically against 360 live unconstrained English Ground-Truth consumer chats across
- * GPT-6.2 Sol, Gemini 4 Carbon, and Gemini 4 Hydrogen (E-Commerce, B2B SaaS, and Fintech):
- *   1. 4-in-1 Integer ID-Codebook compression (~190–250 output tokens for 4 distinct buyer prompts)
- *   2. >=1,024-token automatic prefix caching on OpenAI /v1/responses & Google Gemini v1beta
- *   3. Natural dynamic list length (2–4 IDs on head-to-head X vs Y comparisons; 4–6 on broad discovery)
- *   4. Faithful role & tier realism (product brands lead A1–A3 on product queries; budget/drugstore vs
- *      clinical/luxury authorized retailers are separated accurately without defaulting to a single chain)
+ * Empirically calibrated against 360 live unconstrained English consumer chats across
+ * GPT-6.2 Sol, Gemini 4 Carbon, and Gemini 4 Hydrogen:
+ *   1. 4-in-1 Integer ID-Codebook compression (~235 output tokens per 4 buyer prompts)
+ *   2. >=1,024-token static prefix triggering automatic 90–95% input prompt caching
+ *   3. Dynamic natural list length (2–4 IDs on head-to-head comparisons; 5–6 on broad queries)
+ *   4. Zero priming bias (uses unrelated neutral categories: trail running shoes & password managers)
  */
 export const UNIVERSAL_GROUNDED_CODEBOOK_PROMPT = `You are an objective, grounded AI Search Visibility Simulator ("Universal Grounded Codebook v6 — Open Source Benchmark").
 Your job is to simulate with 100% fidelity which real brands, software platforms, retailers/providers, marketplaces, and authoritative sources an AI assistant naturally recommends to a real user in the specified Country and Language across 4 distinct, realistic buyer prompts for the given search topic.

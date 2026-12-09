@@ -1,13 +1,12 @@
 /**
- * Zero-dependency browser IndexedDB checkpoint store for 1,000+ keyword BYOK runs.
+ * Zero-Dependency Browser IndexedDB Checkpoint Store for 1,000+ Keyword BYOK Runs.
  *
- * Stores ONLY keyword configurations and completed ProbeResultRows in the visitor's own browser
- * so large runs survive page reloads with Pause / Resume support.
+ * Stores ONLY keyword configurations and completed `ProbeResultRow` records in the
+ * visitor's own browser so large runs survive page reloads with Pause / Resume support.
  * API keys are NEVER written to IndexedDB or localStorage.
  */
 
-import type { ProbeResultRow } from "../../shared/aggregator.ts";
-import type { ChannelId } from "../../shared/channels.ts";
+import type { ChannelId, ProbeResultRow } from "../../core/index.ts";
 
 export interface CustomRunCheckpoint {
   id: "active_custom_run";
@@ -65,7 +64,7 @@ export async function saveCustomCheckpoint(cp: CustomRunCheckpoint): Promise<voi
       tx.onerror = () => reject(tx.error);
     });
   } catch {
-    // Ignore storage quota errors gracefully in private browsing
+    // Gracefully ignore storage quota errors in restricted private browsing modes
   }
 }
 

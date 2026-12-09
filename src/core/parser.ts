@@ -1,57 +1,24 @@
 /**
- * Universal Grounded ID-Codebook Parser & Calibrated Share of Voice Calculator.
+ * Universal Grounded ID-Codebook Decoder & Calibrated Share of Voice Calculator.
  *
- * Decodes the 6-line ultra-compact protocol (~150 output tokens for 4 simulated buyer prompts!):
+ * Decodes the 6-line ultra-compact protocol (~235 output tokens for 4 simulated buyer prompts):
  *   INTENT:<RETAIL_PRODUCT|SOFTWARE_DIGITAL|SERVICE_PROVIDER|PROBLEM_ADVICE|INFO_CONCEPT>
  *   D:1=Name@domain.tld#ROLE,2=Name2@domain2.tld#ROLE,...
- *   A1:1>3>2>5>4>6
- *   A2:4>1>2>6>3>5
- *   A3:2>7>1>3>5>4
- *   A4:1>2>8>3>4>7
+ *   A1:1>3>2>5>4
+ *   A2:4>1>2>6
+ *   A3:2>7>1
+ *   A4:1>2>8>3
  */
 
-export type IntentType =
-  | "RETAIL_PRODUCT"
-  | "SOFTWARE_DIGITAL"
-  | "SERVICE_PROVIDER"
-  | "PROBLEM_ADVICE"
-  | "INFO_CONCEPT"
-  | "UNKNOWN";
+import type {
+  CodebookEntity,
+  EntityRole,
+  IntentType,
+  ParsedCodebookOutput,
+  ScoredEntity,
+} from "./types.ts";
 
-export type EntityRole = "B" | "P" | "M" | "S";
-
-export interface CodebookEntity {
-  id: string;
-  name: string;
-  domain: string;
-  canonicalKey: string;
-  role: EntityRole;
-}
-
-export interface ScoredEntity {
-  canonicalKey: string;
-  name: string;
-  domain: string;
-  role: EntityRole;
-  rawScore: number;
-  overallSov: number;
-  roleGroupSov: number;
-  angleAppearances: number;
-  bestRank: number;
-  isTarget: boolean;
-}
-
-export interface ParsedCodebookOutput {
-  intent: IntentType;
-  codebook: CodebookEntity[];
-  angles: Record<string, string[]>;
-  entities: ScoredEntity[];
-  targetCommercialSov: number;
-  targetAuthoritySov: number;
-  aggregatorSov: number;
-}
-
-// Empirically calibrated rank decay weights (Rank 1..8) from 360-chat English + 200-chat Danish Ground-Truth calibration
+// Empirically calibrated rank decay weights (Rank 1..8) from 360-chat Ground-Truth validation
 export const RANK_DECAY = [1.0, 0.66, 0.45, 0.31, 0.21, 0.14, 0.1, 0.07];
 
 const CANONICAL_DOMAIN_ALIASES: Record<string, string> = {
@@ -71,6 +38,17 @@ const CANONICAL_DOMAIN_ALIASES: Record<string, string> = {
   "orb.so": "withorb.com",
 };
 
+const SHARED_CONTENT_HOSTS = new Set([
+  "youtube.com",
+  "facebook.com",
+  "instagram.com",
+  "linkedin.com",
+  "github.com",
+  "reddit.com",
+]);
+
+const STRIPPABLE_SUBDOMAINS = new Set(["us", "uk", "eu", "en", "shop", "store", "app"]);
+
 const VALID_INTENTS = new Set<IntentType>([
   "RETAIL_PRODUCT",
   "SOFTWARE_DIGITAL",
@@ -85,14 +63,12 @@ export function cleanDomain(rawDomain: string): string {
   d = d.replace(/^https?:\/\//, "");
   d = d.split("/")[0]?.split("?")[0]?.split("#")[0] ?? "";
   d = d.replace(/^www\./, "");
-  // Strip regional/storefront subdomain prefixes when followed by root domain.tld
+
   const subParts = d.split(".");
-  if (
-    subParts.length >= 3 &&
-    ["us", "uk", "eu", "en", "shop", "store", "app"].includes(subParts[0]!)
-  ) {
+  if (subParts.length >= 3 && STRIPPABLE_SUBDOMAINS.has(subParts[0]!)) {
     d = subParts.slice(1).join(".");
   }
+
   d = d.replace(/[^a-z0-9.-]+$/g, "");
   if (!d.includes(".")) return "";
   return CANONICAL_DOMAIN_ALIASES[d] ?? d;
@@ -100,15 +76,7 @@ export function cleanDomain(rawDomain: string): string {
 
 export function makeCanonicalKey(name: string, domain: string): string {
   const dom = cleanDomain(domain);
-  const sharedHosts = new Set([
-    "youtube.com",
-    "facebook.com",
-    "instagram.com",
-    "linkedin.com",
-    "github.com",
-    "reddit.com",
-  ]);
-  if (dom && !sharedHosts.has(dom)) {
+  if (dom && !SHARED_CONTENT_HOSTS.has(dom)) {
     return dom;
   }
   return name
@@ -154,6 +122,7 @@ export function isTargetEntityMatch(
 function parseSingleCodebookEntry(rawPair: string): CodebookEntity | null {
   const eqIdx = rawPair.indexOf("=");
   if (eqIdx === -1) return null;
+
   const id = rawPair.slice(0, eqIdx).trim().replace(/^#/, "");
   let rhs = rawPair.slice(eqIdx + 1).trim();
   if (!id || !rhs) return null;
@@ -206,11 +175,12 @@ export function parseUniversalCodebookResponse(
     .map((l) => l.trim())
     .filter(Boolean);
 
-  let autoIdCounter = 1000;
+  let fallbackIdCounter = 1000;
 
   for (const line of lines) {
     const colonIdx = line.indexOf(":");
     if (colonIdx === -1) continue;
+
     const prefix = line.slice(0, colonIdx).trim().toUpperCase();
     const body = line.slice(colonIdx + 1).trim();
 
@@ -243,7 +213,8 @@ export function parseUniversalCodebookResponse(
             resolvedKeys.push(mapped.canonicalKey);
           }
         } else if (tok.includes("@") || tok.length > 2) {
-          const fallbackId = String(++autoIdCounter);
+          // Graceful fallback if a model ever writes inline Name@domain#R directly in A1..A4
+          const fallbackId = String(++fallbackIdCounter);
           const inlineParsed = parseSingleCodebookEntry(`${fallbackId}=${tok}`);
           if (inlineParsed) {
             idToEntity.set(fallbackId, inlineParsed);
@@ -267,9 +238,9 @@ export function parseUniversalCodebookResponse(
   const appearances = new Map<string, number>();
   const bestRanks = new Map<string, number>();
 
-  const angleEntries = Object.values(angles);
-  if (angleEntries.length > 0) {
-    for (const keyList of angleEntries) {
+  const angleLists = Object.values(angles);
+  if (angleLists.length > 0) {
+    for (const keyList of angleLists) {
       keyList.forEach((cKey, idx) => {
         const weight = RANK_DECAY[idx] ?? 0.05;
         rawScores.set(cKey, (rawScores.get(cKey) ?? 0) + weight);
@@ -303,11 +274,12 @@ export function parseUniversalCodebookResponse(
 
   let targetCommercialRaw = 0;
   let targetAuthorityRaw = 0;
-
   const scored: ScoredEntity[] = [];
+
   for (const [cKey, sc] of rawScores.entries()) {
     const ent = canonicalEntities.get(cKey);
     if (!ent) continue;
+
     const isTarget = isTargetEntityMatch(ent, targetDomain, brandName, ownedAliases);
     if (isTarget) {
       if (ent.role === "B" || ent.role === "P") targetCommercialRaw += sc;
