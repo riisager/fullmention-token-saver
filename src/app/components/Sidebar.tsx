@@ -331,19 +331,44 @@ export function Sidebar({
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-2 px-1 text-[11px]">
-            <span className="font-semibold" style={{ color: "var(--text-muted)" }}>
-              MIT Open-Source PoC
-            </span>
-            <a
-              href="https://fullmention.com"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 font-bold no-underline hover:underline"
-              style={{ color: "var(--accent)" }}
+          <div className="flex flex-col gap-1 px-1 text-[11px]">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-semibold" style={{ color: "var(--text-muted)" }}>
+                MIT Open-Source PoC
+              </span>
+              <a
+                href="https://fullmention.com"
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 font-bold no-underline hover:underline"
+                style={{ color: "var(--accent)" }}
+              >
+                fullmention.com <ExternalLink size={11} />
+              </a>
+            </div>
+            <div
+              className="flex items-center justify-between gap-2"
+              style={{ color: "var(--text-muted)" }}
             >
-              fullmention.com <ExternalLink size={11} />
-            </a>
+              <a
+                href="https://www.linkedin.com/in/riisager"
+                target="_blank"
+                rel="noreferrer"
+                className="no-underline hover:underline"
+                style={{ color: "var(--text-muted)" }}
+              >
+                By Søren Riisager (LinkedIn)
+              </a>
+              <a
+                href="https://tulabot.com"
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold no-underline hover:underline"
+                style={{ color: "var(--text-secondary)" }}
+              >
+                tulabot.com
+              </a>
+            </div>
           </div>
         </div>
       </aside>

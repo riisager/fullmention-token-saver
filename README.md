@@ -199,6 +199,16 @@ This repository is the standalone **open-source engine & benchmark runner**. If 
 
 👉 Visit **[fullmention.com](https://fullmention.com)**
 
+---
+
+## 👨‍💻 Author & More Free No-Login SEO / AI Micro-Tools
+
+Built by **Søren Riisager** (20+ years in technical SEO, web architecture, and LLM visibility):
+
+- **LinkedIn:** [linkedin.com/in/riisager](https://www.linkedin.com/in/riisager) — connect for technical SEO, GEO benchmarks, and AI search experiments
+- **Riisager's Toolbox (`tulabot.com`):** [tulabot.com](https://tulabot.com) — a collection of fast, free, no-login technical SEO & AI micro-tools (Bulk HTTP Status & Redirect Checker for 100k+ URLs, AI Redirect Mapper, Webpage-to-Markdown, and localized unpersonalized SERP tools)
+- **FullMention:** [fullmention.com](https://fullmention.com) — automated daily/weekly grounded AI Share-of-Voice monitoring & Remote MCP
+
 ## License
 
-MIT © [FullMention](https://fullmention.com)
+MIT © [Søren Riisager](https://www.linkedin.com/in/riisager) · [FullMention](https://fullmention.com) · [TulaBot](https://tulabot.com)
