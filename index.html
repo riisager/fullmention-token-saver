@@ -1,13 +1,15 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
   <head>
     <meta charset="UTF-8" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light" />
     <script>
       try {
-        const storedScheme = localStorage.getItem("fm-oss-theme");
+        localStorage.removeItem("fm-oss-theme");
+        const storedScheme = localStorage.getItem("fm-oss-theme-v2") || "light";
         if (storedScheme === "light" || storedScheme === "dark") {
           document.querySelector('meta[name="color-scheme"]').content = storedScheme;
+          document.documentElement.dataset.theme = storedScheme;
           document.documentElement.style.colorScheme = storedScheme;
         }
       } catch {}

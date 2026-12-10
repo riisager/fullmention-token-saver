@@ -239,7 +239,7 @@ export function VisualGuidePage({
                           className="rounded px-1.5 py-0.5 font-mono text-[11px] font-bold cursor-pointer transition-colors"
                           style={{
                             backgroundColor: isMatch ? "var(--accent)" : "var(--bg-surface)",
-                            color: isMatch ? "#030712" : "var(--text-secondary)",
+                            color: isMatch ? "var(--accent-fg)" : "var(--text-secondary)",
                           }}
                         >
                           #{num}

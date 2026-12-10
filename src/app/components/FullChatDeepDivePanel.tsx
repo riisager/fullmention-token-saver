@@ -97,8 +97,8 @@ export function FullChatDeepDivePanel({
             type="button"
             disabled={isRunningDeepDive}
             onClick={() => onRunDeepDive(row, selectedAngle)}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold text-white cursor-pointer disabled:opacity-60"
-            style={{ backgroundColor: "var(--accent)" }}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-extrabold cursor-pointer disabled:opacity-60"
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             {isRunningDeepDive ? (
               <>

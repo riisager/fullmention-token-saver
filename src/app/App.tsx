@@ -223,8 +223,8 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => void runner.startOrResumeRun(true)}
-                      className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-bold text-white cursor-pointer"
-                      style={{ backgroundColor: "var(--accent)" }}
+                      className="inline-flex items-center gap-1 rounded-lg px-3 py-1 text-xs font-bold cursor-pointer"
+                      style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
                     >
                       <Play size={12} /> Resume
                     </button>

@@ -149,7 +149,7 @@ export function VisualGuideScoreboard({
             type="button"
             onClick={() => onNavigate("runner")}
             className="inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold cursor-pointer transition-opacity hover:opacity-90"
-            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             Run Your Keywords (BYOK)
             <ArrowRight size={14} />

@@ -161,7 +161,7 @@ export function BenchmarkPage({
             type="button"
             onClick={() => onOpenRunner(activePreset)}
             className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold cursor-pointer"
-            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             <Zap size={13} />
             Run Your Own Keywords

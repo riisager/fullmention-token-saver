@@ -158,7 +158,7 @@ export function RunnerCostPanel({
             type="button"
             onClick={() => onStartOrResumeRun(false)}
             className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold transition-opacity hover:opacity-90"
-            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             <Play size={14} />
             Start Live BYOK Scan ({parsedKeywordCount.toLocaleString("en-US")} Keywords)

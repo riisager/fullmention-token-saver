@@ -66,7 +66,7 @@ export function GroundTruthPage({
             type="button"
             onClick={() => setSelectedPair(filteredPairs[0]!)}
             className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
-            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
+            style={{ backgroundColor: "var(--accent)", color: "var(--accent-fg)" }}
           >
             <Eye size={14} />
             Compare Sample Chat vs. Codebook
