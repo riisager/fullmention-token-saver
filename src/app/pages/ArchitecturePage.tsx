@@ -102,9 +102,10 @@ export function ArchitecturePage() {
           {`git clone https://github.com/riisager/fullmention-token-saver.git
 cd fullmention-token-saver && npm install
 
-# 1. Headless CLI / Automated GitHub Actions Cron (Node 22.18+)
+# 1. Headless CLI: Fast Codebook v6 Radar OR Hybrid Radar + Full-Chat Gap Deep Dives (Node 22.18+)
 OPENAI_API_KEY=sk-... GEMINI_API_KEY=AIza... npm run scan -- \\
-  --brand "Stripe" --domain "stripe.com" --keywords keywords.txt --out stripe-sov.json
+  --brand "Stripe" --domain "stripe.com" --keywords keywords.txt \\
+  --mode hybrid --deep-dive-gaps 15 --out stripe-hybrid.json
 
 # 2. Local Web UI + Worker Sandbox, or 1-Command Free Cloudflare Deploy
 npm run dev

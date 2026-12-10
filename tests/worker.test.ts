@@ -47,4 +47,25 @@ describe("Stateless Zero-Storage BYOK Cloudflare Worker Routes", () => {
     });
     expect(missingKeyResp.status).toBe(401);
   });
+
+  it("validates POST /api/full-chat inputs (400) and requires ephemeral BYOK header (401)", async () => {
+    const invalidResp = await workerApp.request("/api/full-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ keyword: "" }),
+    });
+    expect(invalidResp.status).toBe(400);
+
+    const missingKeyResp = await workerApp.request("/api/full-chat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        keyword: "enterprise recurring billing platform",
+        channelId: "gemini_app",
+        intent: "SOFTWARE_DIGITAL",
+        angle: "A3",
+      }),
+    });
+    expect(missingKeyResp.status).toBe(401);
+  });
 });

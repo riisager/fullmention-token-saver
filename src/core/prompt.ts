@@ -1,3 +1,62 @@
+import type { BuyerAngleId, IntentType } from "./types.ts";
+
+export const ALL_BUYER_ANGLES: BuyerAngleId[] = ["A1", "A2", "A3", "A4"];
+
+/**
+ * Builds a realistic, unprimed consumer chat question for Stage-2 Qualitative Full-Chat
+ * Deep Dives (with zero Codebook formatting instructions, so the LLM responds with
+ * genuine unconstrained prose, competitor reasoning, and positioning arguments).
+ */
+export function buildNaturalBuyerPrompt(
+  keyword: string,
+  intent: IntentType,
+  angle: BuyerAngleId = "A1",
+  country = "United States",
+  language = "English"
+): string {
+  const topic = keyword.trim();
+  const langSuffix =
+    language.toLowerCase() === "english" ? "" : ` Please answer in ${language}.`;
+
+  if (intent === "RETAIL_PRODUCT") {
+    switch (angle) {
+      case "A1":
+        return `What are the best ${topic} available in ${country} right now, and how do the top options compare?${langSuffix}`;
+      case "A2":
+        return `I want the best value or affordable options for ${topic} in ${country}. Which brands and stores offer the best quality for the price?${langSuffix}`;
+      case "A3":
+        return `Which professional, clinical, or premium-tier options for ${topic} in ${country} are actually worth paying extra for, and why?${langSuffix}`;
+      case "A4":
+        return `Where are the best and most trustworthy online stores or retailers in ${country} to buy ${topic} today?${langSuffix}`;
+    }
+  }
+
+  if (intent === "PROBLEM_ADVICE" || intent === "INFO_CONCEPT") {
+    switch (angle) {
+      case "A1":
+        return `Can you explain ${topic} clearly for someone in ${country}, citing the most authoritative sources and best practices?${langSuffix}`;
+      case "A2":
+        return `What practical tools, software, or step-by-step solutions work best for ${topic} in ${country}?${langSuffix}`;
+      case "A3":
+        return `Which specialist platforms, advisors, or enterprise solutions in ${country} are strongest for handling ${topic}?${langSuffix}`;
+      case "A4":
+        return `Which official documentation hubs, comparison sites, or trusted websites should I check next to evaluate ${topic} in ${country}?${langSuffix}`;
+    }
+  }
+
+  // Default: SOFTWARE_DIGITAL, SERVICE_PROVIDER, or UNKNOWN
+  switch (angle) {
+    case "A1":
+      return `What are the best ${topic} solutions for companies in ${country} right now, and what makes the top contenders stand out?${langSuffix}`;
+    case "A2":
+      return `For a startup or small-to-midsize team in ${country}, which ${topic} options offer the most transparent pricing, easiest setup, and best value?${langSuffix}`;
+    case "A3":
+      return `For an enterprise or high-scale technical team in ${country}, which ${topic} platforms lead on reliability, security/compliance, and advanced capabilities?${langSuffix}`;
+    case "A4":
+      return `If I am ready to shortlist and test ${topic} in ${country} today, which vendors and independent review sites should I compare first, and what trade-offs should I watch out for?${langSuffix}`;
+  }
+}
+
 /**
  * Universal Grounded Codebook v6 System Prompt (>1,400 static prefix tokens).
  *

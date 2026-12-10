@@ -8,12 +8,14 @@ import {
 } from "../benchmarks/index.ts";
 import {
   aggregateProbeResults,
+  type BuyerAngleId,
   type ChannelId,
+  type FullChatDeepDive,
   type ProbeResultRow,
 } from "../core/index.ts";
 import { CodebookDrawer } from "./components/CodebookDrawer.tsx";
 import { Sidebar, type ActiveBrandMeta } from "./components/Sidebar.tsx";
-import type { DatasetId, TabId } from "./constants.ts";
+import { CHANNEL_UI, type DatasetId, type TabId } from "./constants.ts";
 import { useByokRunner, type BannerMessage } from "./hooks/useByokRunner.ts";
 import { useTheme } from "./hooks/useTheme.ts";
 import { exportBenchmarkCsv, exportBenchmarkJson } from "./lib/exporters.ts";
@@ -42,6 +44,7 @@ export default function App() {
   const [customCheckpoint, setCustomCheckpoint] = useState<CustomRunCheckpoint | null>(null);
   const [gtPayload, setGtPayload] = useState<GroundTruthBenchmarkPayload | null>(null);
   const [liveBenchmarks, setLiveBenchmarks] = useState<LiveBenchmarks900Payload | null>(null);
+  const [presetFullChats, setPresetFullChats] = useState<Record<string, FullChatDeepDive[]>>({});
 
   // Load Worker health, 900 real live API probes, 360-chat Ground-Truth payload & IndexedDB checkpoint
   useEffect(() => {
@@ -123,10 +126,12 @@ export default function App() {
     }
     const pId = activePreset ? activePreset.id : "ecommerce_sephora";
     if (liveBenchmarks && liveBenchmarks.presets[pId]?.length) {
-      return hydrateLivePresetRows(pId, liveBenchmarks);
+      return hydrateLivePresetRows(pId, liveBenchmarks).map((r) =>
+        presetFullChats[r.id] ? { ...r, fullChats: presetFullChats[r.id] } : r
+      );
     }
     return [];
-  }, [activeDatasetId, activePreset, customCheckpoint, liveBenchmarks]);
+  }, [activeDatasetId, activePreset, customCheckpoint, liveBenchmarks, presetFullChats]);
 
   const availableClusters = useMemo(() => {
     const counts = new Map<string, Set<string>>();
@@ -347,7 +352,52 @@ export default function App() {
         {activeTab === "architecture" && <ArchitecturePage />}
       </main>
 
-      <CodebookDrawer row={inspectedRow} onClose={() => setInspectedRow(null)} />
+      <CodebookDrawer
+        row={inspectedRow}
+        gtPair={
+          inspectedRow && gtPayload
+            ? gtPayload.pairs.find(
+                (p) =>
+                  p.channel === inspectedRow.channel &&
+                  p.keyword.toLowerCase() === inspectedRow.keyword.toLowerCase()
+              ) ?? null
+            : null
+        }
+        country={activeBrandMeta.country}
+        hasProviderKey={
+          inspectedRow
+            ? CHANNEL_UI[inspectedRow.channel].provider === "openai"
+              ? Boolean(runner.openaiKey.trim() || localFallbackKeys.openai)
+              : Boolean(runner.geminiKey.trim() || localFallbackKeys.gemini)
+            : false
+        }
+        isRunningDeepDive={Boolean(
+          inspectedRow && runner.activeDeepDiveKey?.startsWith(`${inspectedRow.id}:`)
+        )}
+        onRunDeepDive={(targetRow: ProbeResultRow, angle: BuyerAngleId) => {
+          void (async () => {
+            const deepDive = await runner.runFullChatDeepDive(
+              targetRow,
+              angle,
+              activeBrandMeta.country
+            );
+            if (!deepDive) return;
+            if (activeDatasetId !== "custom_live") {
+              setPresetFullChats((prev) => {
+                const existing = (prev[targetRow.id] ?? []).filter((c) => c.angle !== angle);
+                return { ...prev, [targetRow.id]: [...existing, deepDive] };
+              });
+            }
+            setInspectedRow((prev) => {
+              if (!prev || prev.id !== targetRow.id) return prev;
+              const existing = (prev.fullChats ?? []).filter((c) => c.angle !== angle);
+              return { ...prev, fullChats: [...existing, deepDive] };
+            });
+          })();
+        }}
+        onOpenRunnerTab={() => setActiveTab("runner")}
+        onClose={() => setInspectedRow(null)}
+      />
     </div>
   );
 }

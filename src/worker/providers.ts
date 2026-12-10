@@ -11,15 +11,30 @@
  */
 
 import {
+  buildNaturalBuyerPrompt,
   CHANNELS,
   cleanDomain,
   computeActualCallCostUsd,
   parseUniversalCodebookResponse,
   UNIVERSAL_GROUNDED_CODEBOOK_PROMPT,
+  type BuyerAngleId,
   type ChannelId,
   type CitedSource,
+  type FullChatDeepDive,
+  type IntentType,
   type ParsedCodebookOutput,
 } from "../core/index.ts";
+
+export interface FullChatProbeInput {
+  keyword: string;
+  intent?: IntentType;
+  angle?: BuyerAngleId;
+  country: string;
+  language: string;
+  channelId: ChannelId;
+  apiKey: string;
+  isGeminiSearchFree: boolean;
+}
 
 export interface ProviderProbeInput {
   keyword: string;
@@ -384,4 +399,119 @@ export async function executeChannelProbe(
 ): Promise<ProviderProbeOutput> {
   const spec = CHANNELS[input.channelId];
   return spec.provider === "openai" ? runOpenAiChannel(input) : runGeminiChannel(input);
+}
+
+/**
+ * Stage-2 Micro Forensics: Executes an unconstrained, natural web-grounded consumer chat
+ * (with zero Codebook formatting constraints) on a high-priority gap or battleground keyword
+ * so teams can audit narrative framing, competitor proof points, and factual accuracy.
+ */
+export async function executeFullChatProbe(
+  input: FullChatProbeInput
+): Promise<FullChatDeepDive> {
+  const spec = CHANNELS[input.channelId];
+  const angle: BuyerAngleId = input.angle ?? "A1";
+  const intent: IntentType = input.intent ?? "SOFTWARE_DIGITAL";
+  const buyerPrompt = buildNaturalBuyerPrompt(
+    input.keyword,
+    intent,
+    angle,
+    input.country,
+    input.language
+  );
+  const t0 = Date.now();
+
+  if (spec.provider === "openai") {
+    const resp = await fetchWithTransientRetry(
+      "https://api.openai.com/v1/responses",
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${input.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: spec.model,
+          tools: [{ type: "web_search_preview", search_context_size: "medium" }],
+          include: ["web_search_call.action.sources"],
+          input: [{ role: "user", content: buyerPrompt }],
+        }),
+      },
+      `OpenAI Full-Chat ${spec.model}`
+    );
+
+    const data = (await resp.json()) as OpenAiResponsesRawPayload;
+    const decoded = parseOpenAiResponsePayload(data, {
+      channelId: input.channelId,
+      targetDomain: "",
+      brandName: "",
+      ownedAliases: [],
+      latencyMs: Date.now() - t0,
+    });
+
+    return {
+      angle,
+      buyerPrompt,
+      responseText: decoded.rawText,
+      fanoutQueries: decoded.fanoutQueries,
+      citedSources: decoded.citedSources,
+      inputTokens: decoded.inputTokens,
+      outputTokens: decoded.outputTokens,
+      thoughtTokens: decoded.thoughtTokens,
+      searchCalls: decoded.searchCalls,
+      costUsd: decoded.costUsd,
+      latencyMs: decoded.latencyMs,
+      capturedAt: new Date().toISOString(),
+    };
+  }
+
+  const resp = await fetchWithTransientRetry(
+    `https://generativelanguage.googleapis.com/v1beta/models/${spec.model}:generateContent`,
+    {
+      method: "POST",
+      headers: {
+        "x-goog-api-key": input.apiKey,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        contents: [
+          {
+            role: "user",
+            parts: [{ text: buyerPrompt }],
+          },
+        ],
+        tools: [{ google_search: {} }],
+        generationConfig: {
+          temperature: 0.3,
+          thinkingConfig: { thinkingLevel: "LOW" },
+        },
+      }),
+    },
+    `Gemini Full-Chat ${spec.model}`
+  );
+
+  const data = (await resp.json()) as GeminiGenerateContentRawPayload;
+  const decoded = parseGeminiGenerateContentPayload(data, {
+    channelId: input.channelId,
+    targetDomain: "",
+    brandName: "",
+    ownedAliases: [],
+    isGeminiSearchFree: input.isGeminiSearchFree,
+    latencyMs: Date.now() - t0,
+  });
+
+  return {
+    angle,
+    buyerPrompt,
+    responseText: decoded.rawText,
+    fanoutQueries: decoded.fanoutQueries,
+    citedSources: decoded.citedSources,
+    inputTokens: decoded.inputTokens,
+    outputTokens: decoded.outputTokens,
+    thoughtTokens: decoded.thoughtTokens,
+    searchCalls: decoded.searchCalls,
+    costUsd: decoded.costUsd,
+    latencyMs: decoded.latencyMs,
+    capturedAt: new Date().toISOString(),
+  };
 }

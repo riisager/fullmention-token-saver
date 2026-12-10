@@ -10,12 +10,15 @@
 
 import { Hono } from "hono";
 import {
+  ALL_BUYER_ANGLES,
   CHANNELS,
   estimateScanCost,
+  type BuyerAngleId,
   type ChannelId,
+  type IntentType,
   type ProbeResultRow,
 } from "../core/index.ts";
-import { executeChannelProbe } from "./providers.ts";
+import { executeChannelProbe, executeFullChatProbe } from "./providers.ts";
 
 interface OptionalLocalEnv {
   OPENAI_API_KEY?: string;
@@ -199,6 +202,61 @@ app.post("/api/probe", async (c) => {
       errorMsg: message,
     };
     return c.json({ row: failedRow, error: message }, 502);
+  }
+});
+
+app.post("/api/full-chat", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as {
+    keyword?: string;
+    channelId?: ChannelId;
+    intent?: IntentType;
+    angle?: BuyerAngleId;
+    country?: string;
+    language?: string;
+    isGeminiSearchFree?: boolean;
+  };
+
+  const keyword = (body.keyword ?? "").trim().slice(0, 180);
+  const channelId = body.channelId;
+  const angle: BuyerAngleId =
+    body.angle && ALL_BUYER_ANGLES.includes(body.angle) ? body.angle : "A1";
+
+  if (!keyword || !channelId || !(channelId in CHANNELS)) {
+    return c.json({ error: "keyword and valid channelId are required." }, 400);
+  }
+
+  const spec = CHANNELS[channelId];
+  const apiKey =
+    spec.provider === "openai"
+      ? (c.req.header("X-OpenAI-Key") || c.env?.OPENAI_API_KEY || "").trim()
+      : (c.req.header("X-Gemini-Key") || c.env?.GEMINI_API_KEY || "").trim();
+
+  if (!apiKey) {
+    return c.json(
+      {
+        error: `Missing ${
+          spec.provider === "openai" ? "OpenAI" : "Google Gemini"
+        } API key in browser memory.`,
+      },
+      401
+    );
+  }
+
+  try {
+    const deepDive = await executeFullChatProbe({
+      keyword,
+      channelId,
+      intent: body.intent ?? "SOFTWARE_DIGITAL",
+      angle,
+      country: (body.country ?? "United States").trim() || "United States",
+      language: (body.language ?? "English").trim() || "English",
+      apiKey,
+      isGeminiSearchFree: body.isGeminiSearchFree ?? true,
+    });
+    return c.json({ deepDive });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Full-chat deep dive failed.";
+    return c.json({ error: message }, 502);
   }
 });
 

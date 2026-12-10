@@ -96,8 +96,15 @@ export function MatrixPage({
                   className="cursor-pointer"
                 >
                   <td>
-                    <div className="font-bold text-xs" style={{ color: "var(--text-primary)" }}>
-                      {row.keyword}
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-bold text-xs" style={{ color: "var(--text-primary)" }}>
+                        {row.keyword}
+                      </span>
+                      {row.fullChats && row.fullChats.length > 0 && (
+                        <StatusBadge tone="success">
+                          {row.fullChats.length} Full Chat{row.fullChats.length > 1 ? "s" : ""}
+                        </StatusBadge>
+                      )}
                     </div>
                     <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
                       {row.cluster}

@@ -19,14 +19,18 @@ import {
 } from "../benchmarks/index.ts";
 import {
   aggregateProbeResults,
+  ALL_BUYER_ANGLES,
   ALL_CHANNEL_IDS,
   CHANNELS,
   estimateScanCost,
   type AggregatedBenchmark,
+  type BuyerAngleId,
   type ChannelId,
   type ProbeResultRow,
 } from "../core/index.ts";
-import { executeChannelProbe } from "../worker/providers.ts";
+import { executeChannelProbe, executeFullChatProbe } from "../worker/providers.ts";
+
+export type CliScanMode = "codebook" | "hybrid" | "full-chat";
 
 export interface CliScanOptions {
   brandName: string;
@@ -36,6 +40,9 @@ export interface CliScanOptions {
   language: string;
   channels: ChannelId[];
   keywords: Array<{ keyword: string; cluster: string }>;
+  mode: CliScanMode;
+  deepDiveGaps: number;
+  angles: BuyerAngleId[];
   concurrency: number;
   outJsonPath: string;
   outCsvPath?: string;
@@ -139,22 +146,26 @@ FullMention Token-Saver CLI (MIT Open-Source)
 
 Usage:
   npm run scan -- --brand "Stripe" --domain "stripe.com" --keywords keywords.txt --out stripe-sov.json
+  npm run scan -- --brand "Stripe" --domain "stripe.com" --keywords keywords.txt --mode hybrid --deep-dive-gaps 15 --out stripe-hybrid.json
   npm run scan -- --preset fintech_stripe --dry-run
 
 Flags:
-  --brand <name>         Target brand name (e.g. "Stripe")
-  --domain <domain>      Target root domain (e.g. "stripe.com")
-  --aliases <a,b>        Optional comma-separated sub-brands
-  --preset <id>          Load 100-kw catalog: ecommerce_sephora | saas_hubspot | fintech_stripe
-  --keywords <file|csv>  Path to newline-separated keywords file (keyword | cluster) or comma list
-  --channels <ids>       Comma-separated: chatgpt_app,gemini_app,ai_overviews
-  --country <name>       Target market (default: "United States")
-  --language <name>      Target language (default: "English")
-  --concurrency <1..12>  Parallel grounded requests (default: 6)
-  --out <path.json>      JSON output path with incremental checkpointing (default: fullmention-results.json)
-  --csv <path.csv>       Optional CSV export path
-  --dry-run              Print token & cost estimate without calling LLM APIs
-  --help                 Show this help message
+  --brand <name>           Target brand name (e.g. "Stripe")
+  --domain <domain>        Target root domain (e.g. "stripe.com")
+  --aliases <a,b>          Optional comma-separated sub-brands
+  --preset <id>            Load 100-kw catalog: ecommerce_sephora | saas_hubspot | fintech_stripe
+  --keywords <file|csv>    Path to newline-separated keywords file (keyword | cluster) or comma list
+  --mode <mode>            codebook (default) | hybrid (Codebook radar + full-chat gaps) | full-chat
+  --deep-dive-gaps <N>     Auto-run full-chat deep dives on top N low-SoV gap keywords (default: 10 in hybrid)
+  --angles <A1,A2,...>     Buyer angles for full-chat deep dives (default: A1)
+  --channels <ids>         Comma-separated: chatgpt_app,gemini_app,ai_overviews
+  --country <name>         Target market (default: "United States")
+  --language <name>        Target language (default: "English")
+  --concurrency <1..12>    Parallel grounded requests (default: 6)
+  --out <path.json>        JSON output path with incremental checkpointing (default: fullmention-results.json)
+  --csv <path.csv>         Optional CSV export path
+  --dry-run                Print token & cost estimate without calling LLM APIs
+  --help                   Show this help message
 
 Environment variables (or .dev.vars):
   OPENAI_API_KEY         Required when chatgpt_app is enabled
@@ -171,6 +182,9 @@ export function resolveCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliSc
       aliases: { type: "string" },
       preset: { type: "string" },
       keywords: { type: "string" },
+      mode: { type: "string" },
+      "deep-dive-gaps": { type: "string" },
+      angles: { type: "string" },
       channels: { type: "string" },
       country: { type: "string" },
       language: { type: "string" },
@@ -238,6 +252,34 @@ export function resolveCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliSc
     if (channels.length === 0) channels = [...ALL_CHANNEL_IDS];
   }
 
+  const rawMode = (values.mode ?? "").trim().toLowerCase();
+  const explicitGapCount = values["deep-dive-gaps"] !== undefined ? Number(values["deep-dive-gaps"]) : undefined;
+  const mode: CliScanMode =
+    rawMode === "full-chat"
+      ? "full-chat"
+      : rawMode === "hybrid" || (explicitGapCount !== undefined && explicitGapCount > 0)
+      ? "hybrid"
+      : "codebook";
+
+  if (rawMode && rawMode !== "codebook" && rawMode !== "hybrid" && rawMode !== "full-chat") {
+    throw new Error(`Invalid --mode "${values.mode}". Expected codebook, hybrid, or full-chat.`);
+  }
+
+  const deepDiveGaps =
+    mode === "full-chat"
+      ? keywords.length
+      : mode === "hybrid"
+      ? Math.max(1, Math.min(keywords.length, explicitGapCount ?? 10))
+      : 0;
+
+  const parsedAngles = values.angles
+    ? values.angles
+        .split(",")
+        .map((a) => a.trim().toUpperCase() as BuyerAngleId)
+        .filter((a): a is BuyerAngleId => ALL_BUYER_ANGLES.includes(a))
+    : (["A1"] as BuyerAngleId[]);
+  const angles: BuyerAngleId[] = parsedAngles.length > 0 ? parsedAngles : ["A1"];
+
   return {
     brandName,
     targetDomain,
@@ -246,6 +288,9 @@ export function resolveCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliSc
     language: (values.language ?? presetSpec?.language ?? "English").trim(),
     channels,
     keywords,
+    mode,
+    deepDiveGaps,
+    angles,
     concurrency: Math.max(1, Math.min(12, Number(values.concurrency ?? 6))),
     outJsonPath: (values.out ?? "fullmention-results.json").trim(),
     outCsvPath: values.csv?.trim(),
@@ -255,13 +300,47 @@ export function resolveCliOptions(argv: string[], env: NodeJS.ProcessEnv): CliSc
   };
 }
 
+export function selectTopGapRowsForDeepDive(
+  rows: ProbeResultRow[],
+  maxKeywords: number,
+  channels: ChannelId[]
+): ProbeResultRow[] {
+  if (maxKeywords <= 0) return [];
+  const byKeyword = new Map<string, { avgSov: number; rows: ProbeResultRow[] }>();
+  for (const r of rows) {
+    if (r.status !== "completed" || !channels.includes(r.channel)) continue;
+    const k = r.keyword.toLowerCase();
+    const cur = byKeyword.get(k) ?? { avgSov: 0, rows: [] };
+    cur.rows.push(r);
+    byKeyword.set(k, cur);
+  }
+  const rankedKeywords = Array.from(byKeyword.values())
+    .map((entry) => ({
+      rows: entry.rows,
+      avgSov: entry.rows.reduce((sum, x) => sum + x.targetCommercialSov, 0) / entry.rows.length,
+      competitorCount: entry.rows.reduce((sum, x) => sum + x.entities.length, 0),
+    }))
+    .sort((a, b) => a.avgSov - b.avgSov || b.competitorCount - a.competitorCount)
+    .slice(0, maxKeywords);
+
+  return rankedKeywords.flatMap((entry) => entry.rows);
+}
+
 export async function runCliScan(opts: CliScanOptions): Promise<AggregatedBenchmark | null> {
   const estimate = estimateScanCost(opts.keywords.length, opts.channels, 5000);
+  const fullChatKeywordCount =
+    opts.mode === "full-chat" ? opts.keywords.length : opts.mode === "hybrid" ? opts.deepDiveGaps : 0;
+  const fullChatCalls = fullChatKeywordCount * opts.channels.length * opts.angles.length;
+  const approxFullChatUsd = Number((fullChatCalls * 0.058).toFixed(2));
+
   console.log(
-    `[FullMention CLI] Target: ${opts.brandName} (${opts.targetDomain}) | ${opts.keywords.length} keywords x ${opts.channels.length} surfaces = ${estimate.totalSimulatedBuyerPrompts} buyer prompts`
+    `[FullMention CLI] Mode: ${opts.mode} | Target: ${opts.brandName} (${opts.targetDomain}) | ${opts.keywords.length} keywords x ${opts.channels.length} surfaces = ${estimate.totalSimulatedBuyerPrompts} buyer prompts`
   );
   console.log(
-    `[FullMention CLI] Estimated spend: $${estimate.totalEstimatedUsd.toFixed(2)} (vs ~$${estimate.naiveFullVerboseEquivalentUsd} traditional, -${estimate.tokenSavingsPercent}% output tokens)`
+    `[FullMention CLI] Estimated radar spend: $${estimate.totalEstimatedUsd.toFixed(2)} (vs ~$${estimate.naiveFullVerboseEquivalentUsd} traditional, -${estimate.tokenSavingsPercent}% output tokens)` +
+      (fullChatCalls > 0
+        ? ` + ~$${approxFullChatUsd.toFixed(2)} for ${fullChatCalls} full-chat deep dive calls (${fullChatKeywordCount} kws x ${opts.angles.join(",")})`
+        : "")
   );
 
   if (opts.dryRun) {
@@ -397,9 +476,76 @@ export async function runCliScan(opts: CliScanOptions): Promise<AggregatedBenchm
   };
 
   await Promise.all(Array.from({ length: opts.concurrency }, () => worker()));
+
+  if (opts.mode === "hybrid" || opts.mode === "full-chat") {
+    const targetRows =
+      opts.mode === "full-chat"
+        ? Array.from(completedMap.values()).filter((r) => r.status === "completed")
+        : selectTopGapRowsForDeepDive(
+            Array.from(completedMap.values()),
+            opts.deepDiveGaps,
+            opts.channels
+          );
+
+    const deepTasks: Array<{ row: ProbeResultRow; angle: BuyerAngleId }> = [];
+    for (const row of targetRows) {
+      for (const angle of opts.angles) {
+        const alreadyHasAngle = row.fullChats?.some((fc) => fc.angle === angle);
+        if (!alreadyHasAngle) {
+          deepTasks.push({ row, angle });
+        }
+      }
+    }
+
+    if (deepTasks.length > 0) {
+      console.log(
+        `[FullMention CLI] Running Stage-2 Full-Chat Context Deep Dives (${deepTasks.length} unconstrained calls)...`
+      );
+      let deepCursor = 0;
+      const deepWorker = async () => {
+        while (true) {
+          const idx = deepCursor++;
+          if (idx >= deepTasks.length) break;
+          const item = deepTasks[idx]!;
+          const spec = CHANNELS[item.row.channel];
+          const apiKey = spec.provider === "openai" ? opts.openaiKey : opts.geminiKey;
+          const isGeminiSearchFree = spec.provider === "gemini" ? ++geminiIndex <= 5000 : false;
+          try {
+            const chat = await executeFullChatProbe({
+              keyword: item.row.keyword,
+              intent: item.row.intent,
+              angle: item.angle,
+              country: opts.country,
+              language: opts.language,
+              channelId: item.row.channel,
+              apiKey,
+              isGeminiSearchFree,
+            });
+            const latestRow = completedMap.get(item.row.id) ?? item.row;
+            const nextChats = [
+              ...(latestRow.fullChats ?? []).filter((c) => c.angle !== item.angle),
+              chat,
+            ];
+            completedMap.set(item.row.id, { ...latestRow, fullChats: nextChats });
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            console.error(`[FullMention CLI] Full-chat failed ${item.row.id} (${item.angle}): ${msg}`);
+          }
+        }
+      };
+      await Promise.all(
+        Array.from({ length: Math.min(opts.concurrency, 4) }, () => deepWorker())
+      );
+    }
+  }
+
   const finalAgg = saveCheckpoint();
+  const totalFullChats = Array.from(completedMap.values()).reduce(
+    (sum, r) => sum + (r.fullChats?.length ?? 0),
+    0
+  );
   console.log(
-    `[FullMention CLI] Done! Commercial SoV: ${finalAgg.kpis.commercialSov}% | Avg ${finalAgg.kpis.avgOutputTokensPerPrompt} tok/prompt | Spend: $${finalAgg.kpis.actualSpendUsd} -> Saved to ${opts.outJsonPath}`
+    `[FullMention CLI] Done! Commercial SoV: ${finalAgg.kpis.commercialSov}% | Avg ${finalAgg.kpis.avgOutputTokensPerPrompt} tok/prompt | Full-Chat Deep Dives: ${totalFullChats} | Radar Spend: $${finalAgg.kpis.actualSpendUsd} -> Saved to ${opts.outJsonPath}`
   );
   return finalAgg;
 }

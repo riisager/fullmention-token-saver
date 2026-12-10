@@ -7,6 +7,7 @@
 
 export type ChannelId = "chatgpt_app" | "gemini_app" | "ai_overviews";
 export type ProviderId = "openai" | "gemini";
+export type BuyerAngleId = "A1" | "A2" | "A3" | "A4";
 
 export type IntentType =
   | "RETAIL_PRODUCT"
@@ -102,6 +103,21 @@ export interface CitedSource {
   title: string;
 }
 
+export interface FullChatDeepDive {
+  angle: BuyerAngleId;
+  buyerPrompt: string;
+  responseText: string;
+  fanoutQueries: string[];
+  citedSources: CitedSource[];
+  inputTokens: number;
+  outputTokens: number;
+  thoughtTokens: number;
+  searchCalls: number;
+  costUsd: number;
+  latencyMs: number;
+  capturedAt: string;
+}
+
 export interface ProbeResultRow {
   id: string;
   keyword: string;
@@ -125,6 +141,7 @@ export interface ProbeResultRow {
   searchCalls: number;
   costUsd: number;
   latencyMs: number;
+  fullChats?: FullChatDeepDive[];
   errorMsg?: string;
 }
 

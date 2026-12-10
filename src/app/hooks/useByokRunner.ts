@@ -17,7 +17,9 @@ import {
 import {
   CHANNELS,
   estimateScanCost,
+  type BuyerAngleId,
   type ChannelId,
+  type FullChatDeepDive,
   type ProbeResultRow,
 } from "../../core/index.ts";
 import { CHANNEL_UI, type DatasetId, type TabId } from "../constants.ts";
@@ -81,6 +83,7 @@ export function useByokRunner(opts: {
   );
 
   const [isRunningLive, setIsRunningLive] = useState(false);
+  const [activeDeepDiveKey, setActiveDeepDiveKey] = useState<string | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
 
   const parsedRunnerKeywords = useMemo(
@@ -419,6 +422,112 @@ export function useByokRunner(opts: {
     }
   }, [activeDatasetId, setActiveDatasetId, setCustomCheckpoint]);
 
+  const runFullChatDeepDive = useCallback(
+    async (
+      row: ProbeResultRow,
+      angle: BuyerAngleId,
+      countryFallback: string
+    ): Promise<FullChatDeepDive | null> => {
+      const provider = CHANNEL_UI[row.channel].provider;
+      const hasProviderKey =
+        provider === "openai"
+          ? Boolean(openaiKey.trim() || localFallbackKeys.openai)
+          : Boolean(geminiKey.trim() || localFallbackKeys.gemini);
+
+      if (!hasProviderKey) {
+        setBannerMsg({
+          tone: "danger",
+          text: `Paste your ${
+            provider === "openai" ? "OpenAI" : "Google Gemini"
+          } API key in Browser RAM on the Live BYOK Runner tab to run a live Full-Chat Deep Dive.`,
+        });
+        return null;
+      }
+
+      const taskKey = `${row.id}:${angle}`;
+      setActiveDeepDiveKey(taskKey);
+      setBannerMsg(null);
+
+      try {
+        const headers: Record<string, string> = { "Content-Type": "application/json" };
+        if (openaiKey.trim()) headers["X-OpenAI-Key"] = openaiKey.trim();
+        if (geminiKey.trim()) headers["X-Gemini-Key"] = geminiKey.trim();
+
+        const country =
+          activeDatasetId === "custom_live" && customCheckpoint
+            ? customCheckpoint.country
+            : countryFallback || runnerCountry || "United States";
+        const language =
+          activeDatasetId === "custom_live" && customCheckpoint
+            ? customCheckpoint.language
+            : runnerLanguage || "English";
+
+        const resp = await fetch("/api/full-chat", {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            keyword: row.keyword,
+            channelId: row.channel,
+            intent: row.intent,
+            angle,
+            country,
+            language,
+            isGeminiSearchFree: true,
+          }),
+        });
+
+        const payload = (await resp.json()) as { deepDive?: FullChatDeepDive; error?: string };
+        if (!resp.ok || !payload.deepDive) {
+          setBannerMsg({
+            tone: "danger",
+            text: payload.error ?? "Full-chat deep dive failed.",
+          });
+          return null;
+        }
+
+        const deepDive = payload.deepDive;
+
+        // Persist automatically into customCheckpoint if row belongs to active custom run
+        if (customCheckpoint && customCheckpoint.rows.some((r) => r.id === row.id)) {
+          const nextRows = customCheckpoint.rows.map((r) => {
+            if (r.id !== row.id) return r;
+            const filtered = (r.fullChats ?? []).filter((c) => c.angle !== angle);
+            return { ...r, fullChats: [...filtered, deepDive] };
+          });
+          const nextCp: CustomRunCheckpoint = {
+            ...customCheckpoint,
+            rows: nextRows,
+            updatedAt: new Date().toISOString(),
+          };
+          setCustomCheckpoint(nextCp);
+          await saveCustomCheckpoint(nextCp);
+        }
+
+        return deepDive;
+      } catch (err) {
+        setBannerMsg({
+          tone: "danger",
+          text: err instanceof Error ? err.message : "Network error during Full-Chat Deep Dive.",
+        });
+        return null;
+      } finally {
+        setActiveDeepDiveKey(null);
+      }
+    },
+    [
+      activeDatasetId,
+      customCheckpoint,
+      geminiKey,
+      localFallbackKeys.gemini,
+      localFallbackKeys.openai,
+      openaiKey,
+      runnerCountry,
+      runnerLanguage,
+      setBannerMsg,
+      setCustomCheckpoint,
+    ]
+  );
+
   return {
     openaiKey,
     setOpenaiKey,
@@ -446,10 +555,12 @@ export function useByokRunner(opts: {
     parsedRunnerKeywords,
     liveCostEstimate,
     isRunningLive,
+    activeDeepDiveKey,
     customProgress,
     loadPresetIntoRunner,
     startOrResumeRun,
     pauseRun,
     resetCheckpoint,
+    runFullChatDeepDive,
   };
 }

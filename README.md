@@ -152,6 +152,16 @@ OPENAI_API_KEY=sk-... GEMINI_API_KEY=AIza... npm run scan -- \
   --out stripe-sov.json \
   --csv stripe-sov.csv
 
+# Or run the 98/2 Hybrid Funnel: Codebook v6 radar across all keywords + unconstrained
+# Full-Chat Deep Dives automatically on your top 15 lowest-SoV gap keywords!
+OPENAI_API_KEY=sk-... GEMINI_API_KEY=AIza... npm run scan -- \
+  --brand "Stripe" \
+  --domain "stripe.com" \
+  --keywords keywords.txt \
+  --mode hybrid \
+  --deep-dive-gaps 15 \
+  --out stripe-hybrid.json
+
 # Or launch the local Vite + Cloudflare Worker Web UI
 npm run dev
 ```
@@ -211,14 +221,14 @@ public/
 
 ---
 
-## 📚 Free Guides, Benchmark Study & 15 AI Analysis Skills (`fullmention.com`)
+## 📚 Free Guides, Benchmark Study & 16 AI Analysis Skills (`fullmention.com`)
 
 FullMention is **100% free and MIT open-source** (no paid plans, no gated features, no account walls).
 
 Visit **[www.fullmention.com](https://www.fullmention.com)** for:
 - **2-Minute BYOK Setup Guide:** Step-by-step instructions to claim Google's 5,000 free monthly Gemini Search groundings + OpenAI key setup and run your first 100-keyword scan for $0 to ~$6
-- **360-Chat Empirical Research Study:** Full methodology, prompt calibration notes (`Codebook v5 -> v6`), and vertical-by-vertical accuracy analysis
-- **15 Free Claude / ChatGPT / Cursor Analysis Skills (`/skills/`):** Drop the `.json` file exported from this tool into Claude, ChatGPT, or Cursor with our plug-and-play Skill prompts to generate **Competitor Citation Gap Plans, 30-Day GEO Action Plans, Category Dominance Matrices, and interactive HTML BI Dashboards**
+- **360-Chat Empirical Research Study & 98/2 Hybrid Methodology:** Full methodology, prompt calibration notes (`Codebook v5 -> v6`), and how to combine 1,000-keyword `Codebook v6` radar sweeps with surgical Full-Chat Deep Dives on your top 15-20 gap keywords
+- **16 Free Claude / ChatGPT / Cursor Analysis Skills (`/skills/`):** Drop the `.json` file exported from this tool into Claude, ChatGPT, or Cursor with our plug-and-play Skill prompts (including **Gap Analysis** and **Full-Chat Context & Positioning Audit**) to generate **Competitor Citation Gap Plans, Positioning Forensics, 30-Day GEO Action Plans, and interactive HTML BI Dashboards**
 
 ---
 
