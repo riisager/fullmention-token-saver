@@ -6,7 +6,7 @@ import {
 import {
   parseGeminiGenerateContentPayload,
   parseOpenAiResponsePayload,
-} from "../src/worker/providers.ts";
+} from "../src/providers/index.ts";
 
 describe("Grounded Provider Decoders, Prefix Caching & Cost Math", () => {
   it("exceeds the 1,024-token static prefix caching threshold with zero brand priming", () => {

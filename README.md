@@ -2,6 +2,7 @@
 
 > **Why pay AI to write 4 long essays when "jersey numbers" give the exact same Share-of-Voice scoreboard for 95.6% fewer output tokens?**
 
+[![CI](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml/badge.svg)](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-06b6d4.svg)](./LICENSE)
 [![Live Web Runner](https://img.shields.io/badge/Live_BYOK_Runner-app.fullmention.com-10b981.svg)](https://app.fullmention.com)
 [![Guides & Skills](https://img.shields.io/badge/Free_Guides_%26_Skills-fullmention.com-3b82f6.svg)](https://www.fullmention.com)
@@ -180,40 +181,41 @@ npm run deploy
 
 ## 📂 Repository Structure
 
-Clean 4-layer separation (`src/core` has zero Cloudflare, Node, or React imports so you can drop the parser, prompt, and Share-of-Voice math straight into any TypeScript project):
+Clean 5-layer separation (`src/core` has zero Cloudflare, Node, or React imports, and `src/providers` uses only Web-Standard `fetch()` so both the Cloudflare Worker and Node CLI share one single source of truth):
 
 ```text
 src/
-├── core/                      # Portable, zero-dependency Token-Saver algorithm
-│   ├── types.ts               # Canonical domain types (Codebook, SoV, Channels, KPIs)
-│   ├── prompt.ts              # Auditable >1,400-token Universal Grounded Codebook v6 prompt
+├── core/                      # Pure, zero-dependency Token-Saver domain & math layer
+│   ├── types.ts               # Canonical domain types (Codebook, FullChatDeepDive, SoV, KPIs)
+│   ├── prompt.ts              # >1,400-token Codebook v6 prompt + natural Stage-2 buyer prompts
 │   ├── parser.ts              # 6-line ID-Codebook decoder & rank-decay SoV calculator
 │   ├── channels.ts            # GPT-6.2 Sol + Gemini 4 Carbon/Hydrogen specs & cost math
 │   ├── aggregator.ts          # Multi-probe KPI, leaderboard & 0-token citation aggregator
+│   ├── serializers.ts         # Shared batch parser, gap selector & CSV/JSON snapshot encoders
 │   └── index.ts               # Public barrel export for embedding in any TS runtime
+├── providers/                 # Runtime-agnostic Web-Standard fetch() clients & decoders
+│   ├── shared.ts              # Transient retry backoff & grounding citation deduplication
+│   ├── openai.ts              # OpenAI /v1/responses Codebook + Full-Chat client & decoder
+│   ├── gemini.ts              # Google Gemini :generateContent Codebook + Full-Chat client
+│   └── index.ts               # Unified provider dispatcher shared by Worker and CLI
 ├── benchmarks/                # 100% real API datasets (zero synthetic PRNG code)
 │   ├── catalog/               # Pure 100-keyword catalogs: sephora.ts, hubspot.ts, stripe.ts
 │   ├── presets.ts             # Hydrates all 900 real live API calls through core/parser.ts
 │   └── groundTruth.ts         # 30-keyword / 360-real-chat Ground-Truth validation metadata
-├── cli/
-│   └── scan.ts                # Native Node 22.18+ CLI & GitHub Actions batch scanner
+├── cli/                       # Native Node 22.18+ CLI & GitHub Actions batch scanner
+│   ├── args.ts                # Argument parser, .dev.vars loader & help reference
+│   └── scan.ts                # Parallel worker-pool, checkpoint resume & --mode hybrid runner
 ├── worker/                    # 100% Stateless Zero-Storage BYOK Cloudflare Worker
-│   ├── providers.ts           # OpenAI /v1/responses + Gemini :generateContent + 0-tok citations
-│   └── index.ts               # Hono routes (/api/health, /api/estimate, /api/verify-key, /api/probe)
-└── app/                       # Modular React 19 UI (every file single-responsibility)
-    ├── pages/
-    │   ├── VisualGuidePage.tsx    # Default landing: "Explain It Like I'm 10" interactive guide
-    │   ├── BenchmarkPage.tsx      # 3 x 100-kw Token Scoreboard, SoV Leaderboards & Citation Gaps
-    │   ├── GroundTruthPage.tsx    # Side-by-side 360 Real Chats vs. 90 Codebook v6 Proof
-    │   ├── MatrixPage.tsx         # Filterable 300-row Raw 6-Line Codebook Matrix
-    │   ├── LiveRunnerPage.tsx     # Browser-RAM BYOK keys + 1..2,500-kw parallel worker-pool
-    │   └── ArchitecturePage.tsx   # 3 Engineering Pillars, CLI quickstart & full Codebook v6 prompt
-    ├── components/            # BrandLogo, Primitives, Sidebar & CodebookDrawer inspector
+│   ├── env.ts                 # Explicit zero-database Worker environment contract
+│   └── index.ts               # Hono routes (/api/health, /api/estimate, /api/verify-key, /api/probe, /api/full-chat)
+└── app/                       # Modular React 19 UI (every module <365 lines, single-responsibility)
+    ├── pages/                 # VisualGuidePage, BenchmarkPage, GroundTruthPage, MatrixPage, LiveRunnerPage, ArchitecturePage
+    ├── components/            # BrandLogo, Primitives, Sidebar, CodebookDrawer, FullChatDeepDivePanel, Leaderboards & Drawers
     ├── hooks/                 # useTheme & useByokRunner (worker-pool + IndexedDB checkpoints)
-    ├── lib/                   # idbStore.ts & CSV/JSON exporters
+    ├── lib/                   # idbStore.ts, probeClient.ts & browser download exporters
     └── App.tsx                # Lean top-level application shell
-tests/                         # Focused Vitest suite: parser, providers, worker & live benchmarks
-docs/screenshots/              # Visual Guide, 360-Chat Ground Truth & Live Benchmark screenshots
+.github/workflows/ci.yml       # Automated typecheck, Vitest, CLI dry-run & production build CI
+tests/                         # Focused Vitest suite: parser, providers, worker, CLI & live benchmarks
 public/
 ├── benchmarks-900-live.json   # All 900 real live grounded Codebook v6 API responses (3 x 100 kws)
 └── ground-truth-30.json       # 360 real live consumer chat excerpts + 90 Codebook v6 outputs

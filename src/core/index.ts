@@ -7,3 +7,4 @@ export * from "./prompt.ts";
 export * from "./channels.ts";
 export * from "./parser.ts";
 export * from "./aggregator.ts";
+export * from "./serializers.ts";

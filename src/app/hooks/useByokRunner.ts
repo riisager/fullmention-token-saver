@@ -1,11 +1,8 @@
 /**
  * Ephemeral Zero-Storage BYOK Key Manager & Parallel Browser Worker-Pool Hook.
  *
- * Manages:
- * - Browser-RAM-only OpenAI & Google Gemini API keys (never written to storage).
- * - Batch configuration (1 to 2,500 keywords, target brand/domain, AI surfaces, concurrency).
- * - Parallel `fetch("/api/probe")` worker-pool with exponential retry and incremental
- *   `IndexedDB` checkpointing for Pause / Resume support.
+ * Keeps OpenAI & Google Gemini API keys strictly in React memory (never persisted),
+ * while checkpointing completed `ProbeResultRow` records to local `IndexedDB`.
  */
 
 import { useCallback, useMemo, useRef, useState } from "react";
@@ -15,7 +12,6 @@ import {
   type BenchmarkPresetId,
 } from "../../benchmarks/index.ts";
 import {
-  CHANNELS,
   estimateScanCost,
   type BuyerAngleId,
   type ChannelId,
@@ -29,6 +25,11 @@ import {
   saveCustomCheckpoint,
   type CustomRunCheckpoint,
 } from "../lib/idbStore.ts";
+import {
+  executeFullChatRequest,
+  executeProbeWithRetry,
+  verifyProviderKeyRequest,
+} from "../lib/probeClient.ts";
 
 export interface BannerMessage {
   tone: "success" | "danger";
@@ -56,7 +57,6 @@ export function useByokRunner(opts: {
     setBannerMsg,
   } = opts;
 
-  // Ephemeral Zero-Storage BYOK Keys (strictly in React memory)
   const [openaiKey, setOpenaiKey] = useState("");
   const [geminiKey, setGeminiKey] = useState("");
   const [keyStatus, setKeyStatus] = useState<{
@@ -64,7 +64,6 @@ export function useByokRunner(opts: {
     gemini?: "verified" | "checking" | "error";
   }>({});
 
-  // Batch Configuration State
   const [runnerBrand, setRunnerBrand] = useState("Stripe");
   const [runnerDomain, setRunnerDomain] = useState("stripe.com");
   const [runnerAliases, setRunnerAliases] = useState("Stripe Billing, Stripe Connect");
@@ -135,21 +134,12 @@ export function useByokRunner(opts: {
       setKeyStatus((prev) => ({ ...prev, [provider]: "checking" }));
       setBannerMsg(null);
       try {
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (provider === "openai" && openaiKey.trim()) headers["X-OpenAI-Key"] = openaiKey.trim();
-        if (provider === "gemini" && geminiKey.trim()) headers["X-Gemini-Key"] = geminiKey.trim();
-
-        const resp = await fetch("/api/verify-key", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({ provider }),
-        });
-        const data = (await resp.json()) as { ok?: boolean; error?: string };
-        if (!resp.ok || !data.ok) {
+        const res = await verifyProviderKeyRequest(provider, openaiKey, geminiKey);
+        if (!res.ok) {
           setKeyStatus((prev) => ({ ...prev, [provider]: "error" }));
           setBannerMsg({
             tone: "danger",
-            text: data.error ?? `Failed to verify ${provider.toUpperCase()} key.`,
+            text: res.error ?? `Failed to verify ${provider.toUpperCase()} key.`,
           });
         } else {
           setKeyStatus((prev) => ({ ...prev, [provider]: "verified" }));
@@ -159,7 +149,7 @@ export function useByokRunner(opts: {
               provider === "openai"
                 ? "OpenAI (GPT-6.2 Sol)"
                 : "Google Gemini (Gemini 4 Carbon & Hydrogen)"
-            } key verified in RAM — zero server storage.`,
+            } key verified in RAM - zero server storage.`,
           });
         }
       } catch {
@@ -177,29 +167,19 @@ export function useByokRunner(opts: {
 
   const startOrResumeRun = useCallback(
     async (resumeExisting: boolean) => {
-      const kwList =
-        resumeExisting && customCheckpoint ? customCheckpoint.keywords : parsedRunnerKeywords;
-      const chList =
-        resumeExisting && customCheckpoint ? customCheckpoint.channels : runnerChannels;
-      const brand = (
-        resumeExisting && customCheckpoint ? customCheckpoint.brandName : runnerBrand
-      ).trim();
-      const domain = (
-        resumeExisting && customCheckpoint ? customCheckpoint.targetDomain : runnerDomain
-      ).trim();
-      const aliases =
-        resumeExisting && customCheckpoint
-          ? customCheckpoint.ownedAliases
-          : runnerAliases
-              .split(",")
-              .map((s) => s.trim())
-              .filter(Boolean);
-      const country = (
-        resumeExisting && customCheckpoint ? customCheckpoint.country : runnerCountry
-      ).trim();
-      const language = (
-        resumeExisting && customCheckpoint ? customCheckpoint.language : runnerLanguage
-      ).trim();
+      const cp = resumeExisting ? customCheckpoint : null;
+      const kwList = cp ? cp.keywords : parsedRunnerKeywords;
+      const chList = cp ? cp.channels : runnerChannels;
+      const brand = (cp ? cp.brandName : runnerBrand).trim();
+      const domain = (cp ? cp.targetDomain : runnerDomain).trim();
+      const aliases = cp
+        ? cp.ownedAliases
+        : runnerAliases
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+      const country = (cp ? cp.country : runnerCountry).trim();
+      const language = (cp ? cp.language : runnerLanguage).trim();
 
       if (!brand || !domain || kwList.length === 0 || chList.length === 0) {
         setBannerMsg({
@@ -209,10 +189,7 @@ export function useByokRunner(opts: {
         return;
       }
 
-      const needsOpenAi = chList.includes("chatgpt_app");
-      const needsGemini = chList.includes("gemini_app") || chList.includes("ai_overviews");
-
-      if (needsOpenAi && !openaiKey.trim() && !localFallbackKeys.openai) {
+      if (chList.includes("chatgpt_app") && !openaiKey.trim() && !localFallbackKeys.openai) {
         setBannerMsg({
           tone: "danger",
           text: "Paste your OpenAI API key in RAM (or uncheck ChatGPT App to run Gemini-only).",
@@ -220,7 +197,11 @@ export function useByokRunner(opts: {
         setActiveTab("runner");
         return;
       }
-      if (needsGemini && !geminiKey.trim() && !localFallbackKeys.gemini) {
+      if (
+        (chList.includes("gemini_app") || chList.includes("ai_overviews")) &&
+        !geminiKey.trim() &&
+        !localFallbackKeys.gemini
+      ) {
         setBannerMsg({
           tone: "danger",
           text: "Paste your Google Gemini API key in RAM (or uncheck Gemini surfaces).",
@@ -229,15 +210,12 @@ export function useByokRunner(opts: {
         return;
       }
 
-      const existingRows = resumeExisting && customCheckpoint ? [...customCheckpoint.rows] : [];
       const completedMap = new Map<string, ProbeResultRow>();
-      for (const r of existingRows) {
-        if (r.status === "completed") completedMap.set(r.id, r);
+      for (const row of cp ? cp.rows : []) {
+        if (row.status === "completed") completedMap.set(row.id, row);
       }
 
       const pendingTasks: Array<{ keyword: string; cluster: string; channelId: ChannelId }> = [];
-      let geminiIndex = 0;
-
       for (const item of kwList) {
         for (const chId of chList) {
           const taskId = `${chId}:${item.keyword.toLowerCase()}`;
@@ -279,6 +257,7 @@ export function useByokRunner(opts: {
 
       const rowsBuffer = new Map<string, ProbeResultRow>(completedMap);
       let cursor = 0;
+      let geminiIndex = 0;
       let sinceLastSave = 0;
 
       const persistSnapshot = async () => {
@@ -299,78 +278,23 @@ export function useByokRunner(opts: {
           const isGeminiFree =
             CHANNEL_UI[task.channelId].provider === "gemini" ? ++geminiIndex <= 5000 : false;
 
-          const headers: Record<string, string> = { "Content-Type": "application/json" };
-          if (openaiKey.trim()) headers["X-OpenAI-Key"] = openaiKey.trim();
-          if (geminiKey.trim()) headers["X-Gemini-Key"] = geminiKey.trim();
+          const row = await executeProbeWithRetry({
+            keyword: task.keyword,
+            cluster: task.cluster,
+            channelId: task.channelId,
+            brandName: brand,
+            targetDomain: domain,
+            ownedAliases: aliases,
+            country,
+            language,
+            isGeminiSearchFree: isGeminiFree,
+            openaiKey,
+            geminiKey,
+            signal: controller.signal,
+          });
 
-          let attempt = 0;
-          let finalRow: ProbeResultRow | null = null;
-
-          while (attempt < 3 && !controller.signal.aborted) {
-            attempt++;
-            try {
-              const resp = await fetch("/api/probe", {
-                method: "POST",
-                headers,
-                body: JSON.stringify({
-                  keyword: task.keyword,
-                  cluster: task.cluster,
-                  channelId: task.channelId,
-                  brandName: brand,
-                  targetDomain: domain,
-                  ownedAliases: aliases,
-                  country,
-                  language,
-                  isGeminiSearchFree: isGeminiFree,
-                }),
-                signal: controller.signal,
-              });
-
-              const payload = (await resp.json()) as { row?: ProbeResultRow };
-              if (resp.status === 429 && attempt < 3) {
-                await new Promise((r) => setTimeout(r, 1500 * attempt));
-                continue;
-              }
-              if (payload.row) {
-                finalRow = payload.row;
-              }
-              break;
-            } catch (err) {
-              if (controller.signal.aborted) break;
-              if (attempt >= 3) {
-                finalRow = {
-                  id: `${task.channelId}:${task.keyword.toLowerCase()}`,
-                  keyword: task.keyword,
-                  cluster: task.cluster,
-                  channel: task.channelId,
-                  model: CHANNELS[task.channelId].model,
-                  status: "failed",
-                  intent: "UNKNOWN",
-                  rawText: "",
-                  angles: {},
-                  entities: [],
-                  fanoutQueries: [],
-                  citedSources: [],
-                  targetCommercialSov: 0,
-                  targetAuthoritySov: 0,
-                  aggregatorSov: 0,
-                  inputTokens: 0,
-                  cachedTokens: 0,
-                  outputTokens: 0,
-                  thoughtTokens: 0,
-                  searchCalls: 0,
-                  costUsd: 0,
-                  latencyMs: 0,
-                  errorMsg: err instanceof Error ? err.message : "Network error",
-                };
-              } else {
-                await new Promise((r) => setTimeout(r, 1000 * attempt));
-              }
-            }
-          }
-
-          if (finalRow) {
-            rowsBuffer.set(finalRow.id, finalRow);
+          if (row) {
+            rowsBuffer.set(row.id, row);
             sinceLastSave++;
             if (sinceLastSave >= 3 || rowsBuffer.size === kwList.length * chList.length) {
               sinceLastSave = 0;
@@ -444,15 +368,10 @@ export function useByokRunner(opts: {
         return null;
       }
 
-      const taskKey = `${row.id}:${angle}`;
-      setActiveDeepDiveKey(taskKey);
+      setActiveDeepDiveKey(`${row.id}:${angle}`);
       setBannerMsg(null);
 
       try {
-        const headers: Record<string, string> = { "Content-Type": "application/json" };
-        if (openaiKey.trim()) headers["X-OpenAI-Key"] = openaiKey.trim();
-        if (geminiKey.trim()) headers["X-Gemini-Key"] = geminiKey.trim();
-
         const country =
           activeDatasetId === "custom_live" && customCheckpoint
             ? customCheckpoint.country
@@ -462,37 +381,27 @@ export function useByokRunner(opts: {
             ? customCheckpoint.language
             : runnerLanguage || "English";
 
-        const resp = await fetch("/api/full-chat", {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            keyword: row.keyword,
-            channelId: row.channel,
-            intent: row.intent,
-            angle,
-            country,
-            language,
-            isGeminiSearchFree: true,
-          }),
+        const res = await executeFullChatRequest({
+          keyword: row.keyword,
+          channelId: row.channel,
+          intent: row.intent,
+          angle,
+          country,
+          language,
+          openaiKey,
+          geminiKey,
         });
 
-        const payload = (await resp.json()) as { deepDive?: FullChatDeepDive; error?: string };
-        if (!resp.ok || !payload.deepDive) {
-          setBannerMsg({
-            tone: "danger",
-            text: payload.error ?? "Full-chat deep dive failed.",
-          });
+        if (!res.deepDive) {
+          setBannerMsg({ tone: "danger", text: res.error ?? "Full-chat deep dive failed." });
           return null;
         }
 
-        const deepDive = payload.deepDive;
-
-        // Persist automatically into customCheckpoint if row belongs to active custom run
         if (customCheckpoint && customCheckpoint.rows.some((r) => r.id === row.id)) {
           const nextRows = customCheckpoint.rows.map((r) => {
             if (r.id !== row.id) return r;
             const filtered = (r.fullChats ?? []).filter((c) => c.angle !== angle);
-            return { ...r, fullChats: [...filtered, deepDive] };
+            return { ...r, fullChats: [...filtered, res.deepDive!] };
           });
           const nextCp: CustomRunCheckpoint = {
             ...customCheckpoint,
@@ -503,7 +412,7 @@ export function useByokRunner(opts: {
           await saveCustomCheckpoint(nextCp);
         }
 
-        return deepDive;
+        return res.deepDive;
       } catch (err) {
         setBannerMsg({
           tone: "danger",

@@ -18,14 +18,10 @@ import {
   type IntentType,
   type ProbeResultRow,
 } from "../core/index.ts";
-import { executeChannelProbe, executeFullChatProbe } from "./providers.ts";
+import { executeChannelProbe, executeFullChatProbe } from "../providers/index.ts";
+import type { WorkerEnv } from "./env.ts";
 
-interface OptionalLocalEnv {
-  OPENAI_API_KEY?: string;
-  GEMINI_API_KEY?: string;
-}
-
-const app = new Hono<{ Bindings: Env & OptionalLocalEnv }>();
+const app = new Hono<{ Bindings: WorkerEnv }>();
 
 app.get("/api/health", (c) => {
   return c.json({

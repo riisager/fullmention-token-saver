@@ -204,3 +204,13 @@ export interface AggregatedBenchmark {
   citationOpportunities: CitationOpportunity[];
   filteredRows: ProbeResultRow[];
 }
+
+export interface BenchmarkExportSnapshot {
+  exportedAt: string;
+  targetBrand: string;
+  targetDomain: string;
+  kpis: AggregatedBenchmark["kpis"];
+  commercialLeaderboard: LeaderboardEntry[];
+  citationOpportunities: CitationOpportunity[];
+  rows: ProbeResultRow[];
+}

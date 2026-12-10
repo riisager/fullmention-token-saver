@@ -107,7 +107,7 @@ export function estimateScanCost(
 
   const freeCovered = Math.min(geminiCalls, Math.max(0, geminiFreeSearchesRemaining));
   const billableGeminiSearches = Math.max(0, geminiCalls - freeCovered);
-  const geminiSearchCost = billableGeminiSearches * 0.014;
+  const geminiSearchCost = billableGeminiSearches * CHANNELS.gemini_app.searchFeeUsdPerCall;
 
   const totalEstimatedUsd =
     openaiTokenCost + openaiSearchCost + geminiTokenCost + geminiSearchCost;

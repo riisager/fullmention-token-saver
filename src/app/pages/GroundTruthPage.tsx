@@ -1,26 +1,19 @@
 import { useMemo, useState } from "react";
-import { CheckCircle2, Eye, MessageSquareText, Search } from "lucide-react";
+import { Eye, Search } from "lucide-react";
 import {
   GROUND_TRUTH_HEADLINE,
   type GroundTruthBenchmarkPayload,
   type GroundTruthValidationPair,
 } from "../../benchmarks/index.ts";
+import { GroundTruthPairDrawer } from "../components/GroundTruthPairDrawer.tsx";
 import {
   KpiCard,
   SavingsPill,
   SegmentedGroup,
-  SlideOverDrawer,
   StatusBadge,
   SurfaceCard,
 } from "../components/Primitives.tsx";
 import { CHANNEL_UI } from "../constants.ts";
-
-const ANGLE_TITLE: Record<string, string> = {
-  A1: "P1 · Mainstream Best-Overall",
-  A2: "P2 · Best Value / Budget / Small Team",
-  A3: "P3 · Pro / Enterprise / Highest Quality",
-  A4: "P4 · Ready-to-Buy / Trusted Websites",
-};
 
 export function GroundTruthPage({
   payload,
@@ -254,11 +247,7 @@ export function GroundTruthPage({
             {filteredPairs.map((p) => {
               const badge = CHANNEL_UI[p.channel];
               return (
-                <tr
-                  key={p.id}
-                  onClick={() => setSelectedPair(p)}
-                  className="cursor-pointer"
-                >
+                <tr key={p.id} onClick={() => setSelectedPair(p)} className="cursor-pointer">
                   <td>
                     <div className="font-bold text-xs" style={{ color: "var(--text-primary)" }}>
                       {p.keyword}
@@ -302,178 +291,7 @@ export function GroundTruthPage({
         </table>
       </div>
 
-      {/* Side-by-Side Real Full-Text Chats vs 6-Line Codebook v6 Drawer */}
-      <SlideOverDrawer
-        open={Boolean(selectedPair)}
-        onClose={() => setSelectedPair(null)}
-        title={selectedPair ? selectedPair.keyword : ""}
-        subtitle={
-          selectedPair ? (
-            <span>
-              {selectedPair.groupName} · {CHANNEL_UI[selectedPair.channel].label} (
-              {selectedPair.model}) · 4 Real Chats SoV:{" "}
-              <strong>{selectedPair.gtTargetSov}%</strong> vs. Codebook v6:{" "}
-              <strong style={{ color: "var(--accent)" }}>{selectedPair.cbTargetSov}%</strong>
-            </span>
-          ) : undefined
-        }
-      >
-        {selectedPair && (
-          <div className="space-y-6">
-            <div
-              className="rounded-2xl border p-4"
-              style={{ backgroundColor: "var(--bg-elevated)", borderColor: "var(--accent)" }}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span
-                  className="text-xs font-extrabold uppercase tracking-wider"
-                  style={{ color: "var(--accent)" }}
-                >
-                  1 Single Codebook v6 Call ({selectedPair.cbOutputTokens} Text Output Tokens · $
-                  {selectedPair.cbCostUsd.toFixed(4)})
-                </span>
-                <SavingsPill
-                  text={`${Math.round(
-                    (1 -
-                      selectedPair.cbOutputTokens /
-                        Math.max(1, selectedPair.gtTotalOutputTokens)) *
-                      100
-                  )}% Fewer Tokens than 4 Real Chats`}
-                />
-              </div>
-              <pre
-                className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border p-3.5 font-mono text-xs leading-relaxed"
-                style={{
-                  backgroundColor: "var(--bg-surface)",
-                  borderColor: "var(--border-subtle)",
-                  color: "var(--success)",
-                }}
-              >
-                {selectedPair.cbRawText}
-              </pre>
-            </div>
-
-            <div>
-              <div className="flex items-center gap-2 mb-3">
-                <MessageSquareText size={15} style={{ color: "var(--accent)" }} />
-                <h4
-                  className="text-xs font-bold uppercase tracking-wider m-0"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  4 Real Unconstrained Consumer Chats (
-                  {selectedPair.gtTotalOutputTokens.toLocaleString("en-US")} Gen Tokens · $
-                  {selectedPair.gtTotalCostUsd.toFixed(3)})
-                </h4>
-              </div>
-
-              <div className="space-y-3">
-                {selectedPair.gtChats.map((ch) => (
-                  <div
-                    key={ch.angle}
-                    className="rounded-xl border p-4"
-                    style={{
-                      backgroundColor: "var(--bg-elevated)",
-                      borderColor: "var(--border-subtle)",
-                    }}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="text-xs font-bold" style={{ color: "var(--accent)" }}>
-                        {ANGLE_TITLE[ch.angle] ?? ch.angle}
-                      </span>
-                      <span
-                        className="font-mono text-[11px]"
-                        style={{ color: "var(--text-muted)" }}
-                      >
-                        {ch.outputTokens} text + {ch.thoughtTokens} thought tok
-                      </span>
-                    </div>
-                    <div
-                      className="mt-1.5 text-[11px] italic"
-                      style={{ color: "var(--text-muted)" }}
-                    >
-                      &ldquo;{ch.prompt}&rdquo;
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      {ch.extractedEntities.map((ent, idx) => (
-                        <span
-                          key={`${ent.domain}-${idx}`}
-                          className="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-[11px] font-semibold"
-                          style={{
-                            backgroundColor: "var(--bg-surface)",
-                            borderColor: "var(--border-subtle)",
-                            color: "var(--text-primary)",
-                          }}
-                        >
-                          <span
-                            className="font-mono text-[10px]"
-                            style={{ color: "var(--text-muted)" }}
-                          >
-                            #{idx + 1}
-                          </span>
-                          {ent.name}
-                          <span
-                            className="font-mono text-[10px]"
-                            style={{ color: "var(--accent)" }}
-                          >
-                            #{ent.role}
-                          </span>
-                        </span>
-                      ))}
-                    </div>
-
-                    <p
-                      className="mt-2.5 mb-0 rounded-lg p-2.5 text-xs leading-relaxed whitespace-pre-wrap"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        color: "var(--text-secondary)",
-                      }}
-                    >
-                      {ch.answerExcerpt}
-                    </p>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {selectedPair.cbCitedSources.length > 0 && (
-              <div
-                className="rounded-xl border p-4"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
-              >
-                <div
-                  className="text-xs font-bold uppercase tracking-wider mb-2"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  Live Grounding Sources Captured at 0 Output Tokens
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {selectedPair.cbCitedSources.slice(0, 8).map((s, i) => (
-                    <a
-                      key={i}
-                      href={s.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold no-underline hover:underline"
-                      style={{
-                        backgroundColor: "var(--bg-surface)",
-                        borderColor: "var(--border-subtle)",
-                        color: "var(--accent)",
-                      }}
-                    >
-                      <CheckCircle2 size={11} style={{ color: "var(--success)" }} />
-                      {s.domain}
-                    </a>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-      </SlideOverDrawer>
+      <GroundTruthPairDrawer pair={selectedPair} onClose={() => setSelectedPair(null)} />
     </div>
   );
 }

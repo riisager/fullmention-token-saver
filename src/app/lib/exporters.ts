@@ -1,32 +1,24 @@
 /**
- * Keyword Batch Parsers, 1,000-Keyword Scale Expander & CSV/JSON Exporters.
+ * Browser Download Adapters & 1,000-Keyword Scale Expander.
+ *
+ * Delegates CSV/JSON formatting and keyword parsing directly to `src/core/serializers.ts`
+ * so the Web UI and CLI produce byte-identical exports.
  */
 
 import {
   getPresetKeywordsWithClusters,
   type BenchmarkPresetId,
 } from "../../benchmarks/index.ts";
-import type { AggregatedBenchmark } from "../../core/index.ts";
+import {
+  parseKeywordBatchText,
+  serializeBenchmarkCsv,
+  serializeBenchmarkJson,
+  type AggregatedBenchmark,
+  type KeywordClusterPair,
+} from "../../core/index.ts";
 
-export function parseKeywordLines(rawText: string): Array<{ keyword: string; cluster: string }> {
-  const seen = new Set<string>();
-  const out: Array<{ keyword: string; cluster: string }> = [];
-  for (const rawLine of rawText.split(/\r?\n/)) {
-    const line = rawLine.trim();
-    if (!line) continue;
-    const [kwPart, clusterPart] = line.split("|");
-    const kw = (kwPart ?? "").trim();
-    if (!kw) continue;
-    const key = kw.toLowerCase();
-    if (seen.has(key)) continue;
-    seen.add(key);
-    out.push({
-      keyword: kw,
-      cluster: (clusterPart ?? "").trim() || "Custom Batch",
-    });
-    if (out.length >= 2500) break;
-  }
-  return out;
+export function parseKeywordLines(rawText: string): KeywordClusterPair[] {
+  return parseKeywordBatchText(rawText, "Custom Batch", 2500);
 }
 
 export function buildThousandKeywordScaleList(presetId: BenchmarkPresetId): string {
@@ -64,7 +56,7 @@ export function buildThousandKeywordScaleList(presetId: BenchmarkPresetId): stri
   return lines.join("\n");
 }
 
-function downloadBlob(filename: string, content: string, mimeType: string): void {
+function triggerBrowserDownload(filename: string, content: string, mimeType: string): void {
   const blob = new Blob([content], { type: mimeType });
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -78,51 +70,9 @@ export function exportBenchmarkCsv(
   aggregated: AggregatedBenchmark,
   targetDomain: string
 ): void {
-  const header = [
-    "keyword",
-    "cluster",
-    "channel",
-    "model",
-    "intent",
-    "target_commercial_sov_pct",
-    "aggregator_sov_pct",
-    "input_tokens",
-    "cached_tokens",
-    "output_tokens",
-    "thought_tokens",
-    "cost_usd",
-    "top_entities",
-    "cited_domains",
-  ].join(",");
-
-  const lines = aggregated.filteredRows.map((r) => {
-    const topEnts = r.entities
-      .slice(0, 5)
-      .map((e) => `${e.name} (${e.overallSov}%)`)
-      .join("; ");
-    const cites = r.citedSources.map((c) => c.domain).join("; ");
-    const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
-    return [
-      esc(r.keyword),
-      esc(r.cluster),
-      r.channel,
-      r.model,
-      r.intent,
-      r.targetCommercialSov,
-      r.aggregatorSov,
-      r.inputTokens,
-      r.cachedTokens,
-      r.outputTokens,
-      r.thoughtTokens,
-      r.costUsd,
-      esc(topEnts),
-      esc(cites),
-    ].join(",");
-  });
-
-  downloadBlob(
+  triggerBrowserDownload(
     `fullmention-${targetDomain}-benchmark.csv`,
-    [header, ...lines].join("\n"),
+    serializeBenchmarkCsv(aggregated),
     "text/csv;charset=utf-8"
   );
 }
@@ -132,21 +82,9 @@ export function exportBenchmarkJson(
   brandName: string,
   targetDomain: string
 ): void {
-  downloadBlob(
+  triggerBrowserDownload(
     `fullmention-${targetDomain}-benchmark.json`,
-    JSON.stringify(
-      {
-        exportedAt: new Date().toISOString(),
-        targetBrand: brandName,
-        targetDomain,
-        kpis: aggregated.kpis,
-        commercialLeaderboard: aggregated.commercialLeaderboard.slice(0, 25),
-        citationOpportunities: aggregated.citationOpportunities,
-        rows: aggregated.filteredRows,
-      },
-      null,
-      2
-    ),
+    serializeBenchmarkJson(aggregated, brandName, targetDomain),
     "application/json"
   );
 }

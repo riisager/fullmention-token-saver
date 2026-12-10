@@ -3,7 +3,15 @@
   "version": "1.0.0",
   "description": "Open-source proof of concept: 95.6% lower output token spend for real grounded AI Share of Voice across ChatGPT, Gemini App & Google AI Overviews (validated against 360 real consumer chats).",
   "license": "MIT",
-  "homepage": "https://fullmention.com",
+  "author": {
+    "name": "Søren Riisager",
+    "email": "hi@fullmention.com",
+    "url": "https://www.linkedin.com/in/riisager"
+  },
+  "homepage": "https://www.fullmention.com",
+  "bugs": {
+    "url": "https://github.com/riisager/fullmention-token-saver/issues"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/riisager/fullmention-token-saver.git"
