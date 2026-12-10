@@ -70,7 +70,7 @@ export function ArchitecturePage() {
           <div className="flex items-center gap-2">
             <Terminal size={17} style={{ color: "var(--accent)" }} />
             <h3 className="text-base font-bold m-0">
-              Self-Host or Deploy to Cloudflare Free Tier in 30 Seconds
+              Run via CLI, GitHub Actions Cron, or Self-Host on Cloudflare Free Tier
             </h3>
           </div>
           <button
@@ -78,7 +78,7 @@ export function ArchitecturePage() {
             onClick={() =>
               copySnippet(
                 "cli",
-                "git clone https://github.com/riisager/fullmention-token-saver.git\ncd fullmention-token-saver && npm install\nnpm run dev"
+                "git clone https://github.com/riisager/fullmention-token-saver.git\ncd fullmention-token-saver && npm install\nnpm run scan -- --brand \"Stripe\" --domain \"stripe.com\" --keywords keywords.txt --out stripe-sov.json"
               )
             }
             className="inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold cursor-pointer"
@@ -88,7 +88,7 @@ export function ArchitecturePage() {
             }}
           >
             <Copy size={12} />
-            {copiedId === "cli" ? "Copied!" : "Copy Commands"}
+            {copiedId === "cli" ? "Copied!" : "Copy CLI Commands"}
           </button>
         </div>
         <pre
@@ -101,8 +101,14 @@ export function ArchitecturePage() {
         >
           {`git clone https://github.com/riisager/fullmention-token-saver.git
 cd fullmention-token-saver && npm install
-npm run dev      # Local Vite + Cloudflare Worker sandbox
-npm run deploy   # Zero-DB deploy to any free Cloudflare Workers account`}
+
+# 1. Headless CLI / Automated GitHub Actions Cron (Node 22.18+)
+OPENAI_API_KEY=sk-... GEMINI_API_KEY=AIza... npm run scan -- \\
+  --brand "Stripe" --domain "stripe.com" --keywords keywords.txt --out stripe-sov.json
+
+# 2. Local Web UI + Worker Sandbox, or 1-Command Free Cloudflare Deploy
+npm run dev
+npm run deploy`}
         </pre>
       </SurfaceCard>
 

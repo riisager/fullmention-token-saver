@@ -3,8 +3,9 @@
 > **Why pay AI to write 4 long essays when "jersey numbers" give the exact same Share-of-Voice scoreboard for 95.6% fewer output tokens?**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-06b6d4.svg)](./LICENSE)
+[![Live Web Runner](https://img.shields.io/badge/Live_BYOK_Runner-app.fullmention.com-10b981.svg)](https://app.fullmention.com)
+[![Guides & Skills](https://img.shields.io/badge/Free_Guides_%26_Skills-fullmention.com-3b82f6.svg)](https://www.fullmention.com)
 [![Runtime: Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Stateless_Zero--DB-f59e0b.svg)](./wrangler.jsonc)
-[![Validated: 360 Real AI Chats](https://img.shields.io/badge/Ground_Truth-360_Live_Chats_(94--99%25_Match)-10b981.svg)](./public/ground-truth-30.json)
 
 An open-source proof of concept showing how to measure **real, live-grounded AI Share of Voice** across **ChatGPT (`gpt-6.2-sol`)**, **Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)** at **~95% lower token and search-tool spend** — without sacrificing real-world accuracy.
 
@@ -124,24 +125,42 @@ Want to test **100 or 1,000 of your own keywords** on the hosted demo or locally
 
 ---
 
-## 🚀 Quickstart (30 Seconds)
+## 🚀 Quickstart: Live Web App, CLI, or Self-Hosted Cloudflare Worker
+
+### Option A: Use the Hosted Zero-Storage Web Runner (0 Setup)
+Open **[https://app.fullmention.com](https://app.fullmention.com)** to explore all 900 live API probes + 360 real chats, or paste your own OpenAI / Gemini API key in browser RAM to run 1 to 1,000+ keywords and export JSON/CSV.
+
+### Option B: Run Locally or Automate Weekly Scans via CLI / GitHub Actions
 
 ```bash
 git clone https://github.com/riisager/fullmention-token-saver.git
 cd fullmention-token-saver
 npm install
 
-# Run the 12 unit & empirical Ground-Truth benchmark tests
+# Run the 14 unit, CLI & empirical Ground-Truth benchmark tests
 npm test
 npm run typecheck
 
-# Launch local Vite + Cloudflare Worker sandbox
+# Preview token & cost estimate from terminal (--dry-run calls zero external APIs)
+npm run scan -- --preset fintech_stripe --dry-run
+
+# Run a headless CLI batch scan (supports incremental checkpoint resume + CSV export)
+OPENAI_API_KEY=sk-... GEMINI_API_KEY=AIza... npm run scan -- \
+  --brand "Stripe" \
+  --domain "stripe.com" \
+  --keywords keywords.txt \
+  --out stripe-sov.json \
+  --csv stripe-sov.csv
+
+# Or launch the local Vite + Cloudflare Worker Web UI
 npm run dev
 ```
 
-### Deploy Your Own Stateless Instance to Cloudflare Workers (Free Tier)
+### Option C: Deploy Your Own Private Stateless Instance (Cloudflare Free Tier)
 
-Because there are **zero** D1 databases, Queues, or KV namespaces to provision, deploying to any free Cloudflare account is literally one command:
+Because there are **zero** D1 databases, Queues, or KV namespaces to provision, deploying to any free Cloudflare account is one command (or 1 click):
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/riisager/fullmention-token-saver)
 
 ```bash
 npm run deploy
@@ -166,6 +185,8 @@ src/
 │   ├── catalog/               # Pure 100-keyword catalogs: sephora.ts, hubspot.ts, stripe.ts
 │   ├── presets.ts             # Hydrates all 900 real live API calls through core/parser.ts
 │   └── groundTruth.ts         # 30-keyword / 360-real-chat Ground-Truth validation metadata
+├── cli/
+│   └── scan.ts                # Native Node 22.18+ CLI & GitHub Actions batch scanner
 ├── worker/                    # 100% Stateless Zero-Storage BYOK Cloudflare Worker
 │   ├── providers.ts           # OpenAI /v1/responses + Gemini :generateContent + 0-tok citations
 │   └── index.ts               # Hono routes (/api/health, /api/estimate, /api/verify-key, /api/probe)
@@ -190,14 +211,14 @@ public/
 
 ---
 
-## 🏢 Open-Source PoC vs. FullMention Cloud
+## 📚 Free Guides, Benchmark Study & 15 AI Analysis Skills (`fullmention.com`)
 
-This repository is the standalone **open-source engine & benchmark runner**. If you are an agency, CMO, or enterprise team needing:
-- Automated **Daily / Weekly Cloudflare Cron monitoring** & historical Share-of-Voice trend charts
-- **40–50% additional Overnight Batch discounts** (OpenAI `8h` Background Window + Gemini Batch Grounding)
-- **Multi-client Workspaces**, encrypted AES-256-GCM key vaults, team RBAC, signed webhooks, and **Remote MCP (`/mcp`)** for Claude & Cursor
+FullMention is **100% free and MIT open-source** (no paid plans, no gated features, no account walls).
 
-👉 Visit **[fullmention.com](https://fullmention.com)**
+Visit **[www.fullmention.com](https://www.fullmention.com)** for:
+- **2-Minute BYOK Setup Guide:** Step-by-step instructions to claim Google's 5,000 free monthly Gemini Search groundings + OpenAI key setup and run your first 100-keyword scan for $0 to ~$6
+- **360-Chat Empirical Research Study:** Full methodology, prompt calibration notes (`Codebook v5 -> v6`), and vertical-by-vertical accuracy analysis
+- **15 Free Claude / ChatGPT / Cursor Analysis Skills (`/skills/`):** Drop the `.json` file exported from this tool into Claude, ChatGPT, or Cursor with our plug-and-play Skill prompts to generate **Competitor Citation Gap Plans, 30-Day GEO Action Plans, Category Dominance Matrices, and interactive HTML BI Dashboards**
 
 ---
 
@@ -205,9 +226,9 @@ This repository is the standalone **open-source engine & benchmark runner**. If 
 
 Built by **Søren Riisager** (20+ years in technical SEO, web architecture, and LLM visibility):
 
-- **LinkedIn:** [linkedin.com/in/riisager](https://www.linkedin.com/in/riisager) — connect for technical SEO, GEO benchmarks, and AI search experiments
-- **Riisager's Toolbox (`tulabot.com`):** [tulabot.com](https://tulabot.com) — a collection of fast, free, no-login technical SEO & AI micro-tools (Bulk HTTP Status & Redirect Checker for 100k+ URLs, AI Redirect Mapper, Webpage-to-Markdown, and localized unpersonalized SERP tools)
-- **FullMention:** [fullmention.com](https://fullmention.com) — automated daily/weekly grounded AI Share-of-Voice monitoring & Remote MCP
+- **LinkedIn:** [linkedin.com/in/riisager](https://www.linkedin.com/in/riisager) - connect for technical SEO, GEO benchmarks, and AI search experiments
+- **Riisager's Toolbox (`tulabot.com`):** [tulabot.com](https://tulabot.com) - fast, free, no-login technical SEO & AI micro-tools (Bulk HTTP Status & Redirect Checker for 100k+ URLs, AI Redirect Mapper, Webpage-to-Markdown, and localized unpersonalized SERP tools)
+- **FullMention Guides & Skills:** [www.fullmention.com](https://www.fullmention.com) - free playbooks, research benchmarks, and analysis skills for this MIT tool
 
 ## License
 
