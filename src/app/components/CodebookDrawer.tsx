@@ -84,7 +84,7 @@ export function CodebookDrawer({
             </div>
 
             <pre
-              className="m-0 overflow-x-auto whitespace-pre-wrap rounded-xl border p-3.5 font-mono text-xs leading-relaxed"
+              className="m-0 whitespace-pre-wrap [overflow-wrap:anywhere] rounded-xl border p-3.5 font-mono text-xs leading-relaxed"
               style={{
                 backgroundColor: "var(--bg-surface)",
                 borderColor: "var(--border-subtle)",

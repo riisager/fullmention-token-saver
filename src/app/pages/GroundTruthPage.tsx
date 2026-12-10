@@ -47,19 +47,17 @@ export function GroundTruthPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between pb-4 border-b" style={{ borderColor: "var(--border-subtle)" }}>
         <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-extrabold tracking-tight m-0">
-              Empirical Ground-Truth Proof (360 Real Chats vs. 90 Codebook v6 Calls)
-            </h1>
-            <StatusBadge tone="success">Live Captured · {summary.capturedAt}</StatusBadge>
+          <div className="text-[11px] font-bold uppercase tracking-widest mb-1" style={{ color: "var(--accent)" }}>
+            Empirical Ground-Truth Study · Captured {summary.capturedAt}
           </div>
+          <h1 className="text-2xl font-extrabold tracking-tight m-0">
+            360 Real Consumer Chats vs. 90 Codebook v6 Probes
+          </h1>
           <p className="text-sm mt-1 m-0" style={{ color: "var(--text-muted)" }}>
-            Head-to-head validation comparing{" "}
-            <strong>360 unconstrained full-text consumer AI chats</strong> (4 natural prompts × 30
-            stratified keywords × 3 models) against{" "}
-            <strong>90 single-call Universal Codebook v6 probes</strong>.
+            Click any row below to inspect all 4 unedited full-text AI answers side-by-side against
+            the single 6-line <code>Codebook v6</code> probe.
           </p>
         </div>
 
@@ -67,11 +65,11 @@ export function GroundTruthPage({
           <button
             type="button"
             onClick={() => setSelectedPair(filteredPairs[0]!)}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold text-white cursor-pointer shrink-0"
-            style={{ backgroundColor: "var(--accent)" }}
+            className="inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-bold cursor-pointer shrink-0"
+            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
           >
             <Eye size={14} />
-            Compare 4 Real Chats vs. 6-Line Codebook
+            Compare Sample Chat vs. Codebook
           </button>
         )}
       </div>
@@ -80,122 +78,91 @@ export function GroundTruthPage({
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
           highlight
-          label="Output Reduction"
-          value={`${summary.totals.textTokenReductionPercent}%`}
+          label="Text Output Reduction"
+          value={`-${summary.totals.textTokenReductionPercent}%`}
           badge={<SavingsPill text="58 tok/prompt" />}
           subtitle={`${summary.totals.cbTextOutputTokens.toLocaleString("en-US")} vs ${summary.totals.gtTextOutputTokens.toLocaleString("en-US")} tok`}
         />
         <KpiCard
-          label="Search Call Savings"
-          value={`${summary.totals.searchCallReductionPercent}%`}
-          subtitle={`${summary.totals.cbWebSearchCalls} locked vs ${summary.totals.gtWebSearchCalls.toLocaleString("en-US")} calls`}
+          label="Web Search Reduction"
+          value={`-${summary.totals.searchCallReductionPercent}%`}
+          subtitle={`${summary.totals.cbWebSearchCalls} locked vs ${summary.totals.gtWebSearchCalls.toLocaleString("en-US")} searches`}
         />
         <KpiCard
-          label="Realtime $ Savings"
-          value={`${summary.totals.realtimeCostSavingsPercent}%`}
+          label="Measured Cost Savings"
+          value={`-${summary.totals.realtimeCostSavingsPercent}%`}
           subtitle={`$${summary.totals.cbMeasuredCostUsd.toFixed(2)} vs $${summary.totals.gtMeasuredCostUsd.toFixed(2)} (30 kws)`}
         />
         <KpiCard
-          label="Market Cosine Sim"
-          value="94.0% – 99.1%"
-          subtitle="Retail, SaaS & Fintech fidelity"
+          label="Market-Share Cosine"
+          value="94.0-99.1%"
+          subtitle="Bias within +/- 1.9 pp"
         />
       </div>
 
-      {/* 3 Industry Group Calibration Cards (v5 -> v6 Fine-Tuning Proof) */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+      {/* Perfectly Aligned 3-Column Industry Calibration Cards */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3 items-stretch">
         {summary.groupSummaries.map((g) => (
-          <SurfaceCard key={g.groupId}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-sm font-extrabold" style={{ color: "var(--text-primary)" }}>
-                {g.groupName}
+          <SurfaceCard key={g.groupId} className="p-5 flex flex-col justify-between">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <span className="text-sm font-bold truncate" style={{ color: "var(--text-primary)" }}>
+                {g.brandName} · {g.targetDomain}
               </span>
-              <StatusBadge tone="success">{g.macroCosinePercent}% Cosine</StatusBadge>
+              <StatusBadge tone="success">{g.macroCosinePercent}% cosine</StatusBadge>
             </div>
-            <div className="mt-3 grid grid-cols-3 gap-2 text-center">
-              <div
-                className="rounded-xl p-2.5 border"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
-              >
-                <div
-                  className="text-[10px] font-bold uppercase"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  120 Real Chats
+
+            <div
+              className="grid grid-cols-3 divide-x rounded-xl border py-2.5 text-center"
+              style={{
+                backgroundColor: "var(--bg-elevated)",
+                borderColor: "var(--border-subtle)",
+              }}
+            >
+              <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
+                  120 Chats
                 </div>
-                <div className="mt-1 text-lg font-extrabold font-mono">{g.gtTargetSov}%</div>
+                <div className="mt-0.5 text-base font-bold font-mono">{g.gtTargetSov}%</div>
               </div>
-              <div
-                className="rounded-xl p-2.5 border"
-                style={{
-                  backgroundColor: "var(--bg-elevated)",
-                  borderColor: "var(--border-subtle)",
-                }}
-              >
-                <div
-                  className="text-[10px] font-bold uppercase"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  Codebook v5
+              <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--text-muted)" }}>
+                  v5 Init
                 </div>
-                <div
-                  className="mt-1 text-lg font-bold font-mono"
-                  style={{ color: "var(--text-secondary)" }}
-                >
+                <div className="mt-0.5 text-base font-mono" style={{ color: "var(--text-muted)" }}>
                   {g.v5TargetSov}%
                 </div>
               </div>
-              <div
-                className="rounded-xl p-2.5 border"
-                style={{
-                  backgroundColor: "var(--accent-soft)",
-                  borderColor: "var(--accent)",
-                }}
-              >
-                <div
-                  className="text-[10px] font-bold uppercase"
-                  style={{ color: "var(--accent)" }}
-                >
-                  Codebook v6
+              <div className="px-2" style={{ borderColor: "var(--border-subtle)" }}>
+                <div className="text-[10px] font-semibold uppercase" style={{ color: "var(--accent)" }}>
+                  v6 Tuned
                 </div>
-                <div
-                  className="mt-1 text-lg font-extrabold font-mono"
-                  style={{ color: "var(--accent)" }}
-                >
+                <div className="mt-0.5 text-base font-extrabold font-mono" style={{ color: "var(--accent)" }}>
                   {g.v6TargetSov}%
                 </div>
               </div>
             </div>
-            <div
-              className="mt-2.5 flex items-center justify-between text-[11px]"
-              style={{ color: "var(--text-muted)" }}
-            >
+
+            <div className="mt-2.5 flex items-center justify-between text-[11px]" style={{ color: "var(--text-muted)" }}>
               <span>
-                Signed Bias:{" "}
-                <strong style={{ color: "var(--text-primary)" }}>
-                  {g.biasPp >= 0 ? `+${g.biasPp}` : g.biasPp}pp
-                </strong>
+                Bias: <strong style={{ color: "var(--text-secondary)" }}>{g.biasPp >= 0 ? `+${g.biasPp}` : g.biasPp} pp</strong>
               </span>
-              <span>Keyword MAE: {g.maePp}pp</span>
+              <span>MAE: {g.maePp} pp</span>
             </div>
           </SurfaceCard>
         ))}
       </div>
 
-      {/* Filter Bar & 90 Real Probes vs 360 Chats Table */}
+      {/* Filter Bar */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <SegmentedGroup
             value={groupFilter}
             onChange={setGroupFilter}
             options={[
-              { value: "all", label: "All 3 Industries (90)" },
-              { value: "ecommerce_sephora", label: "Sephora (30)" },
-              { value: "saas_hubspot", label: "HubSpot (30)" },
+              { value: "all", label: "All Industries (90)" },
               { value: "fintech_stripe", label: "Stripe (30)" },
+              { value: "saas_hubspot", label: "HubSpot (30)" },
+              { value: "ecommerce_sephora", label: "Sephora (30)" },
             ]}
           />
           <SegmentedGroup
@@ -203,9 +170,9 @@ export function GroundTruthPage({
             onChange={setChannelFilter}
             options={[
               { value: "all", label: "All Models" },
-              { value: "chatgpt_app", label: "GPT-6.2 Sol" },
-              { value: "gemini_app", label: "Gemini 4 Carbon" },
-              { value: "ai_overviews", label: "Gemini 4 Hydrogen" },
+              { value: "chatgpt_app", label: "ChatGPT" },
+              { value: "gemini_app", label: "Gemini App" },
+              { value: "ai_overviews", label: "AI Overviews" },
             ]}
           />
         </div>
@@ -220,7 +187,7 @@ export function GroundTruthPage({
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search 30 validated topics..."
+            placeholder="Filter 30 keywords..."
             className="rounded-xl border pl-8 pr-3 py-1.5 text-xs outline-none w-56"
             style={{
               backgroundColor: "var(--bg-surface)",
@@ -231,16 +198,17 @@ export function GroundTruthPage({
         </div>
       </div>
 
-      <div className="data-table-region max-h-[65vh]">
+      {/* Single-Scroll Clean Table (No Double Vertical Scrollbar) */}
+      <div className="data-table-region">
         <table className="data-table">
           <thead>
             <tr>
-              <th>Keyword &amp; Industry</th>
-              <th>AI Surface</th>
+              <th>Keyword &amp; Cluster</th>
+              <th>Surface</th>
               <th style={{ textAlign: "right" }}>4 Real Chats SoV</th>
               <th style={{ textAlign: "right" }}>Codebook v6 SoV</th>
-              <th style={{ textAlign: "right" }}>4 Chats Gen Tok</th>
-              <th style={{ textAlign: "right" }}>Codebook Text Tok</th>
+              <th style={{ textAlign: "right" }}>4 Chats Tokens</th>
+              <th style={{ textAlign: "right" }}>Codebook Tokens</th>
             </tr>
           </thead>
           <tbody>
@@ -249,20 +217,19 @@ export function GroundTruthPage({
               return (
                 <tr key={p.id} onClick={() => setSelectedPair(p)} className="cursor-pointer">
                   <td>
-                    <div className="font-bold text-xs" style={{ color: "var(--text-primary)" }}>
+                    <div className="font-semibold text-xs" style={{ color: "var(--text-primary)" }}>
                       {p.keyword}
                     </div>
                     <div className="text-[11px]" style={{ color: "var(--text-muted)" }}>
-                      {p.groupName} · {p.cluster}
+                      {p.brandName} · {p.cluster}
                     </div>
                   </td>
                   <td>
-                    <StatusBadge tone={badge.tone}>{badge.label}</StatusBadge>
+                    <span className="text-xs font-medium" style={{ color: "var(--text-secondary)" }}>
+                      {badge.label}
+                    </span>
                   </td>
-                  <td
-                    className="font-mono text-xs font-bold whitespace-nowrap"
-                    style={{ textAlign: "right" }}
-                  >
+                  <td className="font-mono text-xs whitespace-nowrap" style={{ textAlign: "right" }}>
                     {p.gtTargetSov.toFixed(1)}%
                   </td>
                   <td
@@ -275,14 +242,13 @@ export function GroundTruthPage({
                     className="font-mono text-xs whitespace-nowrap"
                     style={{ textAlign: "right", color: "var(--text-muted)" }}
                   >
-                    {p.gtTotalOutputTokens.toLocaleString("en-US")} tok ($
-                    {p.gtTotalCostUsd.toFixed(3)})
+                    {p.gtTotalOutputTokens.toLocaleString("en-US")} (${p.gtTotalCostUsd.toFixed(2)})
                   </td>
                   <td
-                    className="font-mono text-xs font-bold whitespace-nowrap"
+                    className="font-mono text-xs font-semibold whitespace-nowrap"
                     style={{ textAlign: "right", color: "var(--success)" }}
                   >
-                    {p.cbOutputTokens} tok (${p.cbCostUsd.toFixed(4)})
+                    {p.cbOutputTokens} (${p.cbCostUsd.toFixed(3)})
                   </td>
                 </tr>
               );

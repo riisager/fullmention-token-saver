@@ -73,255 +73,320 @@ export function LiveRunnerPage({
   onResetCheckpoint: () => void;
 }) {
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      <div className="space-y-6 lg:col-span-7">
-        {/* Ephemeral RAM Keys Card */}
-        <SurfaceCard className="p-6">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <h2 className="text-base font-bold m-0">
-                1. Ephemeral BYOK API Keys (Browser RAM Only)
-              </h2>
-              <p className="text-xs m-0 mt-1" style={{ color: "var(--text-muted)" }}>
-                Keys are kept strictly in React memory for this tab, forwarded per single probe via{" "}
-                <code>X-OpenAI-Key</code> / <code>X-Gemini-Key</code>, and never written to any
-                database, cookie, or server log.
-              </p>
-            </div>
-            <StatusBadge tone="success">Zero Server Storage</StatusBadge>
-          </div>
+    <div className="space-y-6">
+      <div className="pb-4 border-b" style={{ borderColor: "var(--border-subtle)" }}>
+        <div
+          className="text-[11px] font-bold uppercase tracking-widest mb-1"
+          style={{ color: "var(--accent)" }}
+        >
+          Zero-Storage Browser Execution
+        </div>
+        <h1 className="text-2xl font-extrabold tracking-tight m-0">
+          Live BYOK Batch Runner
+        </h1>
+        <p className="text-sm mt-1 m-0" style={{ color: "var(--text-muted)" }}>
+          Run 1 to 2,500 keywords directly on your own OpenAI and Google Gemini API keys. Keys stay
+          strictly in browser RAM and are never persisted on any server.
+        </p>
+      </div>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <div
-              className="rounded-xl border p-3.5"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span>OpenAI Key (GPT-6.2 Sol)</span>
-                {keyStatus.openai === "verified" || localFallbackKeys.openai ? (
-                  <span className="text-[11px]" style={{ color: "var(--success)" }}>
-                    Ready
-                  </span>
-                ) : null}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12 items-start">
+        <div className="space-y-6 lg:col-span-7">
+          {/* Step 1: Ephemeral RAM Keys */}
+          <SurfaceCard className="p-6">
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <h2 className="text-base font-bold m-0">1. API Keys (Browser RAM Only)</h2>
+              <StatusBadge tone="success">0 Server Storage</StatusBadge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
+                  <label htmlFor="openai-key-input" style={{ color: "var(--text-secondary)" }}>
+                    OpenAI API Key
+                  </label>
+                  {(keyStatus.openai === "verified" || localFallbackKeys.openai) && (
+                    <span className="text-[11px]" style={{ color: "var(--success)" }}>
+                      Verified
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    id="openai-key-input"
+                    type="password"
+                    value={openaiKey}
+                    onChange={(e) => onChangeOpenaiKey(e.target.value)}
+                    placeholder={localFallbackKeys.openai ? "Using local .dev.vars" : "sk-proj-..."}
+                    className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs outline-none"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onVerifyKey("openai")}
+                    className="shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    {keyStatus.openai === "checking" ? "..." : "Verify"}
+                  </button>
+                </div>
               </div>
-              <div className="flex gap-1.5">
+
+              <div>
+                <div className="flex items-center justify-between text-xs font-semibold mb-1.5">
+                  <label htmlFor="gemini-key-input" style={{ color: "var(--text-secondary)" }}>
+                    Google Gemini API Key
+                  </label>
+                  {(keyStatus.gemini === "verified" || localFallbackKeys.gemini) && (
+                    <span className="text-[11px]" style={{ color: "var(--success)" }}>
+                      Verified
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-1.5">
+                  <input
+                    id="gemini-key-input"
+                    type="password"
+                    value={geminiKey}
+                    onChange={(e) => onChangeGeminiKey(e.target.value)}
+                    placeholder={localFallbackKeys.gemini ? "Using local .dev.vars" : "AIzaSy..."}
+                    className="min-w-0 flex-1 rounded-lg border px-3 py-2 text-xs outline-none"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-primary)",
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onVerifyKey("gemini")}
+                    className="shrink-0 rounded-lg border px-3 py-2 text-xs font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-subtle)",
+                      color: "var(--text-secondary)",
+                    }}
+                  >
+                    {keyStatus.gemini === "checking" ? "..." : "Verify"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </SurfaceCard>
+
+          {/* Step 2: Brand Metadata & Labeled Form Fields */}
+          <SurfaceCard className="p-6">
+            <h2 className="text-base font-bold m-0 mb-4">
+              2. Target Brand &amp; Keyword Portfolio
+            </h2>
+
+            <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+              <div>
+                <label
+                  htmlFor="runner-brand"
+                  className="block text-xs font-semibold mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Brand Name
+                </label>
                 <input
-                  type="password"
-                  value={openaiKey}
-                  onChange={(e) => onChangeOpenaiKey(e.target.value)}
-                  placeholder={localFallbackKeys.openai ? "Using local .dev.vars" : "sk-proj-..."}
-                  className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs outline-none"
+                  id="runner-brand"
+                  type="text"
+                  value={runnerBrand}
+                  onChange={(e) => onChangeRunnerBrand(e.target.value)}
+                  placeholder="e.g. Stripe"
+                  className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
                   style={{
-                    backgroundColor: "var(--bg-surface)",
+                    backgroundColor: "var(--bg-elevated)",
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
                   }}
                 />
-                <button
-                  type="button"
-                  onClick={() => onVerifyKey("openai")}
-                  className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
-                >
-                  {keyStatus.openai === "checking" ? "..." : "Verify"}
-                </button>
               </div>
-            </div>
 
-            <div
-              className="rounded-xl border p-3.5"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-              }}
-            >
-              <div className="flex items-center justify-between text-xs font-bold mb-1.5">
-                <span>Gemini Key (Carbon &amp; Hydrogen)</span>
-                {keyStatus.gemini === "verified" || localFallbackKeys.gemini ? (
-                  <span className="text-[11px]" style={{ color: "var(--success)" }}>
-                    Ready
-                  </span>
-                ) : null}
-              </div>
-              <div className="flex gap-1.5">
+              <div>
+                <label
+                  htmlFor="runner-domain"
+                  className="block text-xs font-semibold mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Target Root Domain
+                </label>
                 <input
-                  type="password"
-                  value={geminiKey}
-                  onChange={(e) => onChangeGeminiKey(e.target.value)}
-                  placeholder={localFallbackKeys.gemini ? "Using local .dev.vars" : "AIzaSy..."}
-                  className="min-w-0 flex-1 rounded-lg border px-2.5 py-1.5 text-xs outline-none"
+                  id="runner-domain"
+                  type="text"
+                  value={runnerDomain}
+                  onChange={(e) => onChangeRunnerDomain(e.target.value)}
+                  placeholder="e.g. stripe.com"
+                  className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
                   style={{
-                    backgroundColor: "var(--bg-surface)",
+                    backgroundColor: "var(--bg-elevated)",
                     borderColor: "var(--border-subtle)",
                     color: "var(--text-primary)",
                   }}
                 />
-                <button
-                  type="button"
-                  onClick={() => onVerifyKey("gemini")}
-                  className="shrink-0 rounded-lg border px-2.5 py-1.5 text-xs font-bold cursor-pointer"
-                  style={{
-                    backgroundColor: "var(--bg-surface)",
-                    borderColor: "var(--border-subtle)",
-                  }}
+              </div>
+
+              <div className="sm:col-span-2">
+                <label
+                  htmlFor="runner-aliases"
+                  className="block text-xs font-semibold mb-1"
+                  style={{ color: "var(--text-secondary)" }}
                 >
-                  {keyStatus.gemini === "checking" ? "..." : "Verify"}
-                </button>
+                  Owned Product / Sub-Brand Aliases{" "}
+                  <span className="font-normal" style={{ color: "var(--text-muted)" }}>
+                    (optional, comma-separated)
+                  </span>
+                </label>
+                <input
+                  id="runner-aliases"
+                  type="text"
+                  value={runnerAliases}
+                  onChange={(e) => onChangeRunnerAliases(e.target.value)}
+                  placeholder="e.g. Stripe Billing, Stripe Connect"
+                  className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="runner-country"
+                  className="block text-xs font-semibold mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Target Country
+                </label>
+                <input
+                  id="runner-country"
+                  type="text"
+                  value={runnerCountry}
+                  onChange={(e) => onChangeRunnerCountry(e.target.value)}
+                  placeholder="United States"
+                  className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="runner-language"
+                  className="block text-xs font-semibold mb-1"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Response Language
+                </label>
+                <input
+                  id="runner-language"
+                  type="text"
+                  value={runnerLanguage}
+                  onChange={(e) => onChangeRunnerLanguage(e.target.value)}
+                  placeholder="English"
+                  className="w-full rounded-lg border px-3 py-2 text-xs outline-none"
+                  style={{
+                    backgroundColor: "var(--bg-elevated)",
+                    borderColor: "var(--border-subtle)",
+                    color: "var(--text-primary)",
+                  }}
+                />
               </div>
             </div>
-          </div>
-        </SurfaceCard>
 
-        {/* Target Brand & 1..2,500 Keyword Portfolio */}
-        <SurfaceCard className="p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-base font-bold m-0">
-                2. Target Brand &amp; Keyword Batch (1 to 2,500 Keywords)
-              </h2>
-              <p className="text-xs m-0 mt-0.5" style={{ color: "var(--text-muted)" }}>
-                Paste your own keywords (one per line, optional <code>keyword | cluster</code>) or
-                load a 100-kw / 1,000-kw benchmark batch.
-              </p>
-            </div>
-            <StatusBadge tone="accent">
-              {parsedKeywordCount.toLocaleString("en-US")} unique keywords
-            </StatusBadge>
-          </div>
+            <div className="mt-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <label
+                  htmlFor="runner-keywords"
+                  className="text-xs font-semibold"
+                  style={{ color: "var(--text-secondary)" }}
+                >
+                  Keywords{" "}
+                  <span className="font-mono font-normal" style={{ color: "var(--accent)" }}>
+                    ({parsedKeywordCount.toLocaleString("en-US")} unique)
+                  </span>
+                </label>
 
-          <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <input
-              type="text"
-              value={runnerBrand}
-              onChange={(e) => onChangeRunnerBrand(e.target.value)}
-              placeholder="Brand Name (e.g. Stripe)"
-              className="rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            />
-            <input
-              type="text"
-              value={runnerDomain}
-              onChange={(e) => onChangeRunnerDomain(e.target.value)}
-              placeholder="Domain (e.g. stripe.com)"
-              className="rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            />
-            <input
-              type="text"
-              value={runnerAliases}
-              onChange={(e) => onChangeRunnerAliases(e.target.value)}
-              placeholder="Sub-brands, comma-sep"
-              className="rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            />
-          </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {BENCHMARK_PRESETS.map((p) => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => onLoadPreset(p.id, false)}
+                      className="rounded-md border px-2 py-0.5 text-[11px] font-medium cursor-pointer"
+                      style={{
+                        backgroundColor: "var(--bg-elevated)",
+                        borderColor: "var(--border-subtle)",
+                        color: "var(--text-muted)",
+                      }}
+                    >
+                      {p.brandName} (100)
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    onClick={() => onLoadPreset("fintech_stripe", true)}
+                    className="rounded-md border px-2 py-0.5 text-[11px] font-semibold cursor-pointer"
+                    style={{
+                      backgroundColor: "var(--bg-elevated)",
+                      borderColor: "var(--border-strong)",
+                      color: "var(--text-primary)",
+                    }}
+                  >
+                    1,000-Kw Test
+                  </button>
+                </div>
+              </div>
 
-          <div className="mt-3 grid grid-cols-2 gap-3">
-            <input
-              type="text"
-              value={runnerCountry}
-              onChange={(e) => onChangeRunnerCountry(e.target.value)}
-              placeholder="Target Country (e.g. United States)"
-              className="rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            />
-            <input
-              type="text"
-              value={runnerLanguage}
-              onChange={(e) => onChangeRunnerLanguage(e.target.value)}
-              placeholder="Language (e.g. English)"
-              className="rounded-xl border px-3 py-2 text-xs outline-none"
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                borderColor: "var(--border-subtle)",
-                color: "var(--text-primary)",
-              }}
-            />
-          </div>
-
-          <div className="mt-4 flex flex-wrap items-center gap-1.5">
-            {BENCHMARK_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onLoadPreset(p.id, false)}
-                className="rounded-lg border px-2.5 py-1 text-[11px] font-semibold cursor-pointer"
+              <textarea
+                id="runner-keywords"
+                value={runnerKeywordsText}
+                onChange={(e) => onChangeRunnerKeywordsText(e.target.value)}
+                rows={9}
+                wrap="off"
+                placeholder={
+                  "online payment gateway for startups | Payment Gateways\nusage based metered billing api | SaaS Billing"
+                }
+                className="w-full rounded-xl border p-3.5 font-mono text-xs outline-none overflow-x-auto"
                 style={{
                   backgroundColor: "var(--bg-elevated)",
                   borderColor: "var(--border-subtle)",
-                  color: "var(--text-secondary)",
+                  color: "var(--text-primary)",
                 }}
-              >
-                Load {p.brandName} (100)
-              </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => onLoadPreset("fintech_stripe", true)}
-              className="rounded-lg border px-2.5 py-1 text-[11px] font-bold cursor-pointer"
-              style={{
-                backgroundColor: "var(--accent-soft)",
-                borderColor: "var(--accent)",
-                color: "var(--accent)",
-              }}
-            >
-              Generate 1,000-Keyword Scale Test
-            </button>
-          </div>
+              />
+            </div>
+          </SurfaceCard>
+        </div>
 
-          <textarea
-            value={runnerKeywordsText}
-            onChange={(e) => onChangeRunnerKeywordsText(e.target.value)}
-            rows={10}
-            placeholder={
-              "online payment gateway for startups | Payment Gateways\nusage based metered billing api | SaaS Billing"
-            }
-            className="mt-3 w-full rounded-xl border p-3.5 font-mono text-xs outline-none"
-            style={{
-              backgroundColor: "var(--bg-elevated)",
-              borderColor: "var(--border-subtle)",
-              color: "var(--text-primary)",
-            }}
+        <div className="lg:col-span-5">
+          <RunnerCostPanel
+            runnerChannels={runnerChannels}
+            onToggleRunnerChannel={onToggleRunnerChannel}
+            runnerConcurrency={runnerConcurrency}
+            onChangeRunnerConcurrency={onChangeRunnerConcurrency}
+            parsedKeywordCount={parsedKeywordCount}
+            liveCostEstimate={liveCostEstimate}
+            isRunningLive={isRunningLive}
+            customCheckpoint={customCheckpoint}
+            onStartOrResumeRun={onStartOrResumeRun}
+            onPauseRun={onPauseRun}
+            onResetCheckpoint={onResetCheckpoint}
           />
-        </SurfaceCard>
-      </div>
-
-      <div className="space-y-6 lg:col-span-5">
-        <RunnerCostPanel
-          runnerChannels={runnerChannels}
-          onToggleRunnerChannel={onToggleRunnerChannel}
-          runnerConcurrency={runnerConcurrency}
-          onChangeRunnerConcurrency={onChangeRunnerConcurrency}
-          parsedKeywordCount={parsedKeywordCount}
-          liveCostEstimate={liveCostEstimate}
-          isRunningLive={isRunningLive}
-          customCheckpoint={customCheckpoint}
-          onStartOrResumeRun={onStartOrResumeRun}
-          onPauseRun={onPauseRun}
-          onResetCheckpoint={onResetCheckpoint}
-        />
+        </div>
       </div>
     </div>
   );

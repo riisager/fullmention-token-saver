@@ -33,7 +33,7 @@ export interface InteractiveGuideExample {
 export const VISUAL_GUIDE_EXAMPLES: InteractiveGuideExample[] = [
   {
     id: "payments",
-    pillLabel: "💳 Payments (Stripe)",
+    pillLabel: "Payments · Stripe",
     topic: "online payment gateway for startups",
     targetBrand: "Stripe",
     oldWayTokens: 5840,
@@ -83,7 +83,7 @@ export const VISUAL_GUIDE_EXAMPLES: InteractiveGuideExample[] = [
   },
   {
     id: "skincare",
-    pillLabel: "🧴 Skincare (Sephora)",
+    pillLabel: "Retail · Sephora",
     topic: "retinol serum for beginners",
     targetBrand: "Sephora",
     oldWayTokens: 4565,
@@ -134,7 +134,7 @@ export const VISUAL_GUIDE_EXAMPLES: InteractiveGuideExample[] = [
   },
   {
     id: "crm",
-    pillLabel: "💻 Software (HubSpot)",
+    pillLabel: "B2B SaaS · HubSpot",
     topic: "best crm for growing b2b startups",
     targetBrand: "HubSpot",
     oldWayTokens: 5410,

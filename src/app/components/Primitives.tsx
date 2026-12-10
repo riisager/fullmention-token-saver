@@ -13,13 +13,20 @@ export function SurfaceCard({
 }) {
   return (
     <div
-      className={`rounded-2xl p-5 border transition-shadow ${className}`}
+      className={`rounded-2xl p-5 border relative overflow-hidden ${className}`}
       style={{
         backgroundColor: "var(--bg-surface)",
-        borderColor: highlight ? "var(--accent)" : "var(--border-subtle)",
-        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+        borderColor: highlight ? "var(--border-strong)" : "var(--border-subtle)",
       }}
     >
+      {highlight && (
+        <div
+          className="absolute inset-x-0 top-0 h-[2px]"
+          style={{
+            background: "linear-gradient(90deg, transparent, var(--accent), transparent)",
+          }}
+        />
+      )}
       {children}
     </div>
   );
@@ -41,24 +48,24 @@ export function KpiCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <SurfaceCard highlight={highlight} className="flex flex-col justify-between gap-2">
-      <div className="flex min-h-[20px] items-center justify-between gap-2">
+    <SurfaceCard highlight={highlight} className="flex flex-col justify-between gap-1.5 p-4">
+      <div className="flex min-h-[18px] items-center justify-between gap-2">
         <span
-          className="truncate text-xs font-semibold uppercase tracking-wider"
+          className="truncate text-[11px] font-semibold uppercase tracking-wider"
           style={{ color: "var(--text-muted)" }}
           title={label}
         >
           {label}
         </span>
         {icon && (
-          <span className="shrink-0" style={{ color: "var(--accent)" }}>
+          <span className="shrink-0" style={{ color: "var(--text-muted)" }}>
             {icon}
           </span>
         )}
       </div>
-      <div className="flex flex-wrap items-baseline gap-2 mt-1 min-w-0">
+      <div className="flex flex-wrap items-baseline gap-2 mt-0.5 min-w-0">
         <div
-          className="text-2xl font-extrabold tracking-tight whitespace-nowrap"
+          className="text-2xl font-extrabold tracking-tight font-mono whitespace-nowrap"
           style={{ color: highlight ? "var(--accent)" : "var(--text-primary)" }}
         >
           {value}
@@ -91,7 +98,7 @@ export function StatusBadge({
 
   return (
     <span
-      className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-0.5 rounded-full whitespace-nowrap"
+      className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md whitespace-nowrap"
       style={styles[tone]}
     >
       {children}
@@ -123,11 +130,11 @@ export function SegmentedGroup<T extends string>({
             key={opt.value}
             type="button"
             onClick={() => onChange(opt.value)}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer whitespace-nowrap"
+            className="px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap"
             style={{
               backgroundColor: active ? "var(--bg-surface)" : "transparent",
-              color: active ? "var(--accent)" : "var(--text-secondary)",
-              boxShadow: active ? "0 1px 3px rgba(0,0,0,0.12)" : "none",
+              color: active ? "var(--text-primary)" : "var(--text-muted)",
+              boxShadow: active ? "0 1px 2px rgba(0,0,0,0.18)" : "none",
             }}
           >
             {opt.label}
@@ -219,10 +226,10 @@ export function SlideOverDrawer({
 export function SavingsPill({ text }: { text: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold shrink-0"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold shrink-0"
       style={{ backgroundColor: "var(--success-soft)", color: "var(--success)" }}
     >
-      <TrendingDown size={12} />
+      <TrendingDown size={11} />
       {text}
     </span>
   );
@@ -231,10 +238,10 @@ export function SavingsPill({ text }: { text: string }) {
 export function PositiveDeltaPill({ text }: { text: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold shrink-0"
+      className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-semibold shrink-0"
       style={{ backgroundColor: "var(--accent-soft)", color: "var(--accent)" }}
     >
-      <TrendingUp size={12} />
+      <TrendingUp size={11} />
       {text}
     </span>
   );

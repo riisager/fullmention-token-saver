@@ -30,12 +30,17 @@ import { VisualGuidePage } from "./pages/VisualGuidePage.tsx";
 export default function App() {
   const { theme, toggleTheme } = useTheme();
 
-  const [activeTab, setActiveTab] = useState<TabId>("explainer");
-  const [activeDatasetId, setActiveDatasetId] = useState<DatasetId>("ecommerce_sephora");
+  const [activeTab, setActiveTabState] = useState<TabId>("explainer");
+  const [activeDatasetId, setActiveDatasetId] = useState<DatasetId>("fintech_stripe");
   const [channelFilter, setChannelFilter] = useState<ChannelId | "all">("all");
   const [clusterFilter, setClusterFilter] = useState<string>("all");
   const [inspectedRow, setInspectedRow] = useState<ProbeResultRow | null>(null);
   const [bannerMsg, setBannerMsg] = useState<BannerMessage | null>(null);
+
+  const setActiveTab = (tab: TabId) => {
+    setActiveTabState(tab);
+    window.scrollTo({ top: 0, behavior: "instant" as ScrollBehavior });
+  };
 
   const [localFallbackKeys, setLocalFallbackKeys] = useState<{
     openai: boolean;
@@ -166,21 +171,12 @@ export default function App() {
         onToggleTheme={toggleTheme}
         activeTab={activeTab}
         onSelectTab={setActiveTab}
-        activeDatasetId={activeDatasetId}
-        onSelectDataset={(id) => {
-          setActiveDatasetId(id);
-          setClusterFilter("all");
-        }}
-        activeBrandMeta={activeBrandMeta}
-        uniqueKeywords={aggregated.kpis.uniqueKeywords}
-        evaluatedBuyerPrompts={aggregated.kpis.evaluatedBuyerPrompts}
         filteredRowCount={aggregated.filteredRows.length}
-        customCheckpoint={customCheckpoint}
         isRunningLive={runner.isRunningLive}
         hasRamKey={runner.hasRamKey}
       />
 
-      <main className="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-[1440px] w-full mx-auto">
+      <main className="flex-1 min-w-0 px-5 py-6 sm:px-8 lg:px-10 lg:py-8 max-w-[1320px] w-full mx-auto">
         {/* Live Progress Banner when running 1..2,500 keywords */}
         {(runner.isRunningLive ||
           (runner.customProgress &&
@@ -274,6 +270,12 @@ export default function App() {
 
         {activeTab === "overview" && (
           <BenchmarkPage
+            activeDatasetId={activeDatasetId}
+            onSelectDataset={(id) => {
+              setActiveDatasetId(id);
+              setClusterFilter("all");
+            }}
+            customCheckpoint={customCheckpoint}
             activeBrandMeta={activeBrandMeta}
             activePreset={activePreset}
             liveCapturedAt={liveBenchmarks?.capturedAt ?? null}
@@ -306,6 +308,12 @@ export default function App() {
 
         {activeTab === "matrix" && (
           <MatrixPage
+            activeDatasetId={activeDatasetId}
+            onSelectDataset={(id) => {
+              setActiveDatasetId(id);
+              setClusterFilter("all");
+            }}
+            customCheckpoint={customCheckpoint}
             rows={aggregated.filteredRows}
             channelFilter={channelFilter}
             onChangeChannelFilter={setChannelFilter}

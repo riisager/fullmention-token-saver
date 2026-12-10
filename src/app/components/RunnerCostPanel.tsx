@@ -2,7 +2,7 @@ import { Pause, Play, RotateCcw } from "lucide-react";
 import { ALL_CHANNEL_IDS, type ChannelId, type CostEstimateBreakdown } from "../../core/index.ts";
 import { CHANNEL_UI } from "../constants.ts";
 import type { CustomRunCheckpoint } from "../lib/idbStore.ts";
-import { SegmentedGroup, StatusBadge, SurfaceCard } from "./Primitives.tsx";
+import { SegmentedGroup, SurfaceCard } from "./Primitives.tsx";
 
 export function RunnerCostPanel({
   runnerChannels,
@@ -30,56 +30,55 @@ export function RunnerCostPanel({
   onResetCheckpoint: () => void;
 }) {
   return (
-    <SurfaceCard highlight className="p-6">
-      <h2 className="text-base font-bold m-0">3. Parallel Worker-Pool &amp; Token Spend Preview</h2>
+    <SurfaceCard className="p-6">
+      <h2 className="text-base font-bold m-0">3. Surfaces &amp; Cost Preview</h2>
       <p className="mt-1 text-xs m-0" style={{ color: "var(--text-muted)" }}>
-        Your browser orchestrates parallel single-keyword requests and checkpoints every completed
-        probe to <code>IndexedDB</code>.
+        Parallel browser workers checkpoint every completed probe to local <code>IndexedDB</code>.
       </p>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-4 divide-y rounded-xl border overflow-hidden" style={{ borderColor: "var(--border-subtle)", backgroundColor: "var(--bg-elevated)" }}>
         {ALL_CHANNEL_IDS.map((chId) => {
           const meta = CHANNEL_UI[chId];
           const checked = runnerChannels.includes(chId);
           return (
-            <div
+            <label
               key={chId}
-              onClick={() => onToggleRunnerChannel(chId)}
-              className="flex cursor-pointer items-center justify-between rounded-xl border p-3 transition-all"
+              className="flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 transition-colors"
               style={{
-                backgroundColor: checked ? "var(--accent-soft)" : "var(--bg-elevated)",
-                borderColor: checked ? "var(--accent)" : "var(--border-subtle)",
-                opacity: checked ? 1 : 0.7,
+                borderColor: "var(--border-subtle)",
+                opacity: checked ? 1 : 0.6,
               }}
             >
-              <div>
-                <div className="flex items-center gap-2 text-xs font-bold">
-                  <input
-                    type="checkbox"
-                    checked={checked}
-                    onChange={() => {}}
-                    className="accent-cyan-500"
-                  />
-                  {meta.label}
-                </div>
-                <div
-                  className="mt-0.5 pl-5 font-mono text-[11px]"
-                  style={{ color: "var(--text-muted)" }}
-                >
-                  {meta.model} + Live Web Grounding
+              <div className="flex items-center gap-2.5 min-w-0">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() => onToggleRunnerChannel(chId)}
+                  className="accent-cyan-500 shrink-0"
+                />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold truncate" style={{ color: "var(--text-primary)" }}>
+                    {meta.label}
+                  </div>
+                  <div className="font-mono text-[11px] truncate" style={{ color: "var(--text-muted)" }}>
+                    {meta.model}
+                  </div>
                 </div>
               </div>
-              <StatusBadge tone={meta.provider === "gemini" ? "success" : "neutral"}>
-                {meta.provider === "gemini" ? "5,000/mo Free Search" : "$0.01/search"}
-              </StatusBadge>
-            </div>
+              <span
+                className="font-mono text-[11px] shrink-0"
+                style={{ color: meta.provider === "gemini" ? "var(--success)" : "var(--text-muted)" }}
+              >
+                {meta.provider === "gemini" ? "5k/mo free" : "$0.01/search"}
+              </span>
+            </label>
           );
         })}
       </div>
 
       <div className="mt-4 flex items-center justify-between gap-2">
-        <span className="text-xs font-bold" style={{ color: "var(--text-secondary)" }}>
-          Parallel Browser Workers
+        <span className="text-xs font-semibold" style={{ color: "var(--text-secondary)" }}>
+          Concurrency
         </span>
         <SegmentedGroup
           value={String(runnerConcurrency)}
@@ -93,66 +92,53 @@ export function RunnerCostPanel({
       </div>
 
       <div
-        className="mt-4 rounded-xl border p-4 text-xs"
+        className="mt-4 rounded-xl border p-4 text-xs space-y-2"
         style={{
           backgroundColor: "var(--bg-elevated)",
           borderColor: "var(--border-subtle)",
         }}
       >
-        <div
-          className="flex items-center justify-between border-b pb-2.5"
-          style={{ borderColor: "var(--border-subtle)" }}
-        >
-          <span style={{ color: "var(--text-muted)" }}>Simulated Buyer Prompts</span>
-          <span className="font-mono text-sm font-extrabold">
+        <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
+          <span>Evaluated buyer prompts</span>
+          <span className="font-mono font-semibold">
             {liveCostEstimate.totalSimulatedBuyerPrompts.toLocaleString("en-US")}
           </span>
         </div>
-
-        <div className="mt-2.5 space-y-1.5" style={{ color: "var(--text-secondary)" }}>
-          <div className="flex justify-between">
-            <span>Grounded API Calls (4 prompts/call)</span>
-            <span className="font-mono font-bold">
-              {liveCostEstimate.totalApiCalls.toLocaleString("en-US")}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>OpenAI ({liveCostEstimate.openaiCalls.toLocaleString("en-US")} calls)</span>
-            <span className="font-mono">
-              $
-              {(liveCostEstimate.openaiTokenCostUsd + liveCostEstimate.openaiSearchCostUsd).toFixed(
-                2
-              )}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span>
-              Gemini 4 ({liveCostEstimate.geminiFreeSearchesCovered.toLocaleString("en-US")} free
-              groundings!)
-            </span>
-            <span className="font-mono">
-              $
-              {(liveCostEstimate.geminiTokenCostUsd + liveCostEstimate.geminiSearchCostUsd).toFixed(
-                2
-              )}
-            </span>
-          </div>
-          <div
-            className="flex justify-between pt-2 text-sm font-extrabold"
-            style={{ color: "var(--accent)" }}
-          >
-            <span>Estimated Total BYOK Spend</span>
-            <span className="font-mono">${liveCostEstimate.totalEstimatedUsd.toFixed(2)}</span>
-          </div>
+        <div className="flex justify-between" style={{ color: "var(--text-secondary)" }}>
+          <span>Grounded API calls (4-in-1)</span>
+          <span className="font-mono font-semibold">
+            {liveCostEstimate.totalApiCalls.toLocaleString("en-US")}
+          </span>
+        </div>
+        <div className="flex justify-between" style={{ color: "var(--text-muted)" }}>
+          <span>OpenAI ({liveCostEstimate.openaiCalls.toLocaleString("en-US")} calls)</span>
+          <span className="font-mono">
+            ${(liveCostEstimate.openaiTokenCostUsd + liveCostEstimate.openaiSearchCostUsd).toFixed(2)}
+          </span>
+        </div>
+        <div className="flex justify-between" style={{ color: "var(--text-muted)" }}>
+          <span>
+            Gemini ({liveCostEstimate.geminiFreeSearchesCovered.toLocaleString("en-US")} free searches)
+          </span>
+          <span className="font-mono">
+            ${(liveCostEstimate.geminiTokenCostUsd + liveCostEstimate.geminiSearchCostUsd).toFixed(2)}
+          </span>
         </div>
 
         <div
-          className="mt-3 rounded-lg px-3 py-2 text-[11px]"
-          style={{ backgroundColor: "var(--success-soft)", color: "var(--success)" }}
+          className="flex justify-between pt-2.5 border-t text-sm font-bold"
+          style={{ borderColor: "var(--border-subtle)", color: "var(--text-primary)" }}
         >
-          Saves <strong>{liveCostEstimate.costSavingsPercent}%</strong> vs. traditional verbose
-          tracking (${liveCostEstimate.naiveFullVerboseEquivalentUsd.toLocaleString("en-US")}) &amp;
-          cuts output tokens by <strong>{liveCostEstimate.tokenSavingsPercent}%</strong>.
+          <span>Estimated BYOK Spend</span>
+          <span className="font-mono" style={{ color: "var(--accent)" }}>
+            ${liveCostEstimate.totalEstimatedUsd.toFixed(2)}
+          </span>
+        </div>
+
+        <div className="text-[11px] pt-0.5" style={{ color: "var(--success)" }}>
+          Saves {liveCostEstimate.costSavingsPercent}% vs. ~$
+          {liveCostEstimate.naiveFullVerboseEquivalentUsd.toLocaleString("en-US")} full-text
+          baseline (-{liveCostEstimate.tokenSavingsPercent}% output tokens).
         </div>
       </div>
 
@@ -161,21 +147,21 @@ export function RunnerCostPanel({
           <button
             type="button"
             onClick={onPauseRun}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold text-white"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-2.5 text-xs font-bold text-white"
             style={{ backgroundColor: "var(--warning)" }}
           >
-            <Pause size={16} />
-            Pause Worker-Pool (Saved in IndexedDB)
+            <Pause size={14} />
+            Pause Scan (Saved in IndexedDB)
           </button>
         ) : (
           <button
             type="button"
             onClick={() => onStartOrResumeRun(false)}
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-sm font-extrabold text-white shadow-sm"
-            style={{ backgroundColor: "var(--accent)" }}
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl py-3 text-xs font-extrabold transition-opacity hover:opacity-90"
+            style={{ backgroundColor: "var(--accent)", color: "#030712" }}
           >
-            <Play size={16} />
-            Start Live BYOK Run ({parsedKeywordCount.toLocaleString("en-US")} Kws)
+            <Play size={14} />
+            Start Live BYOK Scan ({parsedKeywordCount.toLocaleString("en-US")} Keywords)
           </button>
         )}
 
@@ -184,27 +170,27 @@ export function RunnerCostPanel({
             <button
               type="button"
               onClick={() => onStartOrResumeRun(true)}
-              className="flex-1 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-bold"
+              className="flex-1 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold"
               style={{
                 backgroundColor: "var(--bg-elevated)",
                 borderColor: "var(--border-subtle)",
                 color: "var(--text-primary)",
               }}
             >
-              <Play size={13} style={{ color: "var(--success)" }} />
-              Resume Checkpoint ({customCheckpoint.rows.length})
+              <Play size={12} style={{ color: "var(--success)" }} />
+              Resume ({customCheckpoint.rows.length})
             </button>
             <button
               type="button"
               onClick={onResetCheckpoint}
-              className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-bold"
+              className="flex cursor-pointer items-center justify-center gap-1 rounded-xl border px-3 py-2 text-xs font-semibold"
               style={{
                 backgroundColor: "var(--bg-elevated)",
                 borderColor: "var(--border-subtle)",
                 color: "var(--danger)",
               }}
             >
-              <RotateCcw size={13} /> Reset
+              <RotateCcw size={12} /> Reset
             </button>
           </div>
         )}
