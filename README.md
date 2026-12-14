@@ -1,20 +1,17 @@
-# FullMention Token-Saver (MIT Open-Source)
+# FullMention Token-Saver
 
-> **Cut grounded AI Share-of-Voice tracking tokens by 95.6%.** Open-source TypeScript engine, Zero-Storage BYOK Web Runner, and headless Node.js CLI for measuring real brand rankings and citations across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)** - empirically validated against **360 unconstrained consumer AI chats**.
+> **Cutting grounded AI visibility tracking costs by 91.7% (-95.6% output tokens).** An open-source (MIT) compression protocol (**Codebook v6**) and empirical benchmark across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)** - validated head-to-head against **360 unconstrained consumer AI chats**.
 
 [![CI](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml/badge.svg)](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
-[![Live Web Runner](https://img.shields.io/badge/Live_BYOK_Runner-app.fullmention.com-059669.svg)](https://app.fullmention.com)
-[![Guides & 16 AI Skills](https://img.shields.io/badge/Guides_%26_16_AI_Skills-fullmention.com-2563eb.svg)](https://www.fullmention.com)
-[![Runtime: Cloudflare Workers](https://img.shields.io/badge/Cloudflare_Workers-Stateless_Zero--DB-d97706.svg)](./wrangler.jsonc)
-
-**Zero login. Zero database bindings. Zero SaaS upsells. Zero server-side API key storage.**
+[![360-Chat Study](https://img.shields.io/badge/360--Chat_Study-fullmention.com%2Fresearch-2563eb.svg)](https://www.fullmention.com/research/)
+[![Interactive Proof-of-Concept](https://img.shields.io/badge/Test_the_Concept-app.fullmention.com-059669.svg)](https://app.fullmention.com)
 
 ![FullMention Visual Guide - 4 Verbose Chats vs. 6-Line Codebook v6](./docs/screenshots/visual-guide-hero.png)
 
 ---
 
-## How It Works in 15 Seconds
+## The Concept: How `Codebook v6` Cuts 95.6% of Output Tokens
 
 LLM providers bill per generated output token (4x to 8x more expensive than input tokens) plus per web search tool call.
 
@@ -130,21 +127,15 @@ FullMention supports a built-in **2-Stage Hybrid Funnel** in both the Web App an
 
 ---
 
-## Zero-Storage BYOK Privacy Architecture
+## Test the Concept Yourself (Web Explorer, CLI & Self-Hosting)
 
-1. **Browser-RAM Keys Only:** In the Web Runner, your OpenAI (`sk-...`) and Gemini (`AIza...`) keys live **only in React memory** for the active tab. They are never written to `localStorage`, `IndexedDB`, cookies, or any server.
-2. **Stateless Zero-Database Worker:** Each probe sends the key over HTTPS (`X-OpenAI-Key` / `X-Gemini-Key`) to a stateless Cloudflare Worker ([`src/worker/index.ts`](./src/worker/index.ts)) whose compile-time environment contract ([`src/worker/env.ts`](./src/worker/env.ts)) declares **zero D1, KV, R2, or Queue bindings**.
-3. **Resumable Local Checkpoints:** Parallel browser workers (`3x` to `10x`) checkpoint completed `ProbeResultRow` records (never keys) to your browser's local `IndexedDB`, enabling instant **Pause, Resume, CSV Export, and JSON Export**.
+Want to audit the raw data or test `Codebook v6` on your own keywords? The repo includes a lightweight interactive web explorer and a native Node CLI (MIT licensed):
 
----
+### 1. Interactive Web Explorer (No Install)
 
-## Quickstart: Web App, Headless CLI, or Self-Hosted Worker
+Open **[https://app.fullmention.com](https://app.fullmention.com)** to inspect all 900 pre-loaded live API probes and 360 real consumer chats immediately. If you want to test your own 1 to 2,500 keywords in the browser, you can optionally paste your own OpenAI / Gemini key (keys stay strictly in browser tab RAM and pass through a stateless zero-DB Cloudflare Worker; completed rows checkpoint locally in browser `IndexedDB`).
 
-### 1. Hosted Zero-Storage Web App (No Install)
-
-Open **[https://app.fullmention.com](https://app.fullmention.com)** (Light Mode default with Dark Mode toggle) to inspect all 900 pre-loaded API probes and 360 real consumer chats, or paste your API key(s) in Browser RAM to run 1 to 2,500 custom keywords.
-
-### 2. Local Development & Headless CLI (`Node.js >= 22.18.0`)
+### 2. Local CLI & Verification (`Node.js >= 22.18.0`)
 
 Node 22.18+ executes TypeScript natively - no extra build step is required to run the CLI:
 
