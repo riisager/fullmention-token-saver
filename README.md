@@ -1,24 +1,22 @@
-# FullMention Token-Saver
+# Codebook v6: Compressing Grounded AI Visibility Tracking by 95.6% (Prove Me Wrong)
 
-> **Cutting grounded AI visibility tracking costs by 91.7% (-95.6% output tokens).** An open-source (MIT) compression protocol (**Codebook v6**) and empirical benchmark across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)** - validated head-to-head against **360 unconstrained consumer AI chats**.
+> **Hypothesis:** You do not need four 1,300-token grounded LLM essays per keyword to measure real brand Share of Voice across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)**. Multiplexing 4 buyer intents onto **1 live web search** with a **6-line integer-mapped codebook (`Codebook v6`)** and harvesting citations from native grounding metadata at **0 output tokens** cuts pure text output tokens by **95.6%** and web searches by **95.9%** while preserving **94.0% to 99.1%** macro Share-of-Voice cosine similarity against **360 unconstrained consumer AI chats**.
 
 [![CI](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml/badge.svg)](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
-[![360-Chat Study](https://img.shields.io/badge/360--Chat_Study-fullmention.com%2Fresearch-2563eb.svg)](https://www.fullmention.com/research/)
-[![Interactive Proof-of-Concept](https://img.shields.io/badge/Test_the_Concept-app.fullmention.com-059669.svg)](https://app.fullmention.com)
+[![Protocol Spec](https://img.shields.io/badge/Protocol_Spec-fullmention.com-2563eb.svg)](https://www.fullmention.com/)
+[![360-Chat Study](https://img.shields.io/badge/360--Chat_Study-fullmention.com%2Fresearch-0f766e.svg)](https://www.fullmention.com/research/)
 
-![FullMention Visual Guide - 4 Verbose Chats vs. 6-Line Codebook v6](./docs/screenshots/visual-guide-hero.png)
+**Prove me wrong:** Nothing here is for sale. Copy the exact [`Codebook v6` system prompt](./src/core/prompt.ts) into your own Python, Node, or notebook script, test it head-to-head against unconstrained chats on your hardest vertical (non-English, local SEO, YMYL, or dense e-commerce), and [open an issue](https://github.com/riisager/fullmention-token-saver/issues) with any counter-example where the compression distorts real-world rankings.
 
 ---
 
-## The Concept: How `Codebook v6` Cuts 95.6% of Output Tokens
+## The Prompt Engineering Spec (`Codebook v6`)
 
-LLM providers bill per generated output token (4x to 8x more expensive than input tokens) plus per web search tool call.
-
-When teams track AI visibility across **4 realistic buyer intents per keyword** (*Best overall, Best value/SMB, Enterprise/pro tier, and Best websites to buy/evaluate today*), naive scripts burn ~95% of their budget paying models to repeat identical brand names inside long markdown essays:
+LLM APIs bill generated output tokens at **4x to 8x** the price of input tokens and charge per web-search tool execution. When measuring **4 realistic buyer intents per keyword** (*Best overall, Best value/SMB, Enterprise/pro tier, and Trusted websites/reviews*), naive prompting spends ~95% of its token budget repeating brand names inside long markdown essays:
 
 ```text
-NAIVE FULL-TEXT TRACKING (4 Separate Chats + Extractor = ~$708 / 1,000 Keywords)
+NAIVE FULL-TEXT PROMPTING (4 Separate Chats + Extractor = ~$708 / 1,000 Keywords)
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ Chat 1 ("Best overall?")    -> 3 web searches -> 1,480 tokens of prose      │
 │ Chat 2 ("Best value/SMB?")  -> 4 web searches -> 1,390 tokens of prose      │
@@ -29,7 +27,7 @@ NAIVE FULL-TEXT TRACKING (4 Separate Chats + Extractor = ~$708 / 1,000 Keywords)
 │ FOOTPRINT PER KEYWORD: ~5,840 output tokens + 14 web searches               │
 └─────────────────────────────────────────────────────────────────────────────┘
 
-FULLMENTION CODEBOOK v6 (1 Grounded Search + Integer IDs = ~$36-$59 / 1,000 Kws)
+CODEBOOK v6 PROTOCOL (1 Grounded Search + Integer IDs = ~$36-$59 / 1,000 Kws)
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │ 1. Run ONE live web search and declare each canonical entity ONCE (Line D): │
 │    INTENT:SOFTWARE_DIGITAL                                                  │
@@ -59,24 +57,26 @@ flowchart LR
   META --> CIT["Cited Domains & Competitor Gap URLs"]
 ```
 
-### Role-Aware Share-of-Voice Math
+### The 4 Prompt-Engineering Mechanics
 
-Ranking 1st carries far more commercial weight than ranking 5th. Each rank position receives empirically calibrated decay points (`#1 = 1.00`, `#2 = 0.66`, `#3 = 0.45`, `#4 = 0.31`, `#5 = 0.21`, `#6 = 0.14`, `#7 = 0.10`, `#8 = 0.07`), and every entity carries a single-letter role tag so review directories never distort commercial brand Share of Voice:
+1. **Single-Search 4-Intent Multiplexing (`A1..A4`):** Locks tool execution to 1 live web search per keyword/model and evaluates 4 orthogonal buyer intents inside one grounded context window (`-95.9%` search executions).
+2. **Integer Pointer Dictionary (`Line D`):** Declares each entity name and root domain once, then emits pure integer rank vectors (`1>4>3>5`), eliminating redundant string generation (`1,311` -> `58` output tokens/prompt).
+3. **Inline Entity Role Taxonomy (`#B`, `#P`, `#M`, `#S`):** Classifies every entity at generation time so review directories never distort commercial brand Share of Voice:
+   - **`#B` (Brand):** Product maker, software vendor, or platform *(Commercial SoV)*
+   - **`#P` (Provider):** Multi-brand retailer, store, agency, or service provider *(Commercial SoV)*
+   - **`#M` (Marketplace / Portal):** Review aggregator or directory such as G2, Capterra, Amazon, or Reddit *(Portal Share)*
+   - **`#S` (Source / Authority):** Editorial publication, analyst firm, or standards body *(Authority Share)*
+4. **0-Token Grounding Citation Harvesting + `>1,024`-Token Prefix Caching:** Forbids inline URLs in generated text (zero hallucinated links, zero URL tokens), extracts real visited URLs and fan-out queries directly from OpenAI/Gemini grounding metadata, and keeps a static `>1,024`-token system prefix for 90-95% input cache hits.
 
-- **`#B` (Brand):** Product maker, software vendor, or fintech/API platform *(competes in Commercial SoV)*
-- **`#P` (Provider):** Multi-brand retailer, e-commerce store, agency, or service provider *(competes in Commercial SoV)*
-- **`#M` (Marketplace / Portal):** Review aggregator or directory such as G2, Capterra, Amazon, or Reddit *(tracked separately as Portal Share)*
-- **`#S` (Source / Authority):** Editorial publication, analyst firm, or standards body such as Gartner, Allure, or PCI SSC *(tracked separately as Authority SoV)*
+Each rank position receives empirically calibrated decay points (`#1 = 1.00`, `#2 = 0.66`, `#3 = 0.45`, `#4 = 0.31`, `#5 = 0.21`, `#6 = 0.14`, `#7 = 0.10`, `#8 = 0.07`).
 
 ---
 
-## Empirical Validation: 360 Real Consumer Chats vs. 90 `Codebook v6` Probes
+## Empirical Proof: 360 Real Consumer Chats vs. 90 `Codebook v6` Probes
 
-To verify that 6-line integer compression does not distort real-world rankings, we ran **360 unconstrained, full-text consumer chats** across `gpt-6.2-sol`, `gemini-4-carbon`, and `gemini-4-hydrogen` (30 stratified English keywords x 4 natural buyer prompts x 3 live grounded models) and compared the extracted winners head-to-head against **90 single-call `Codebook v6` probes**.
+To test whether extreme output compression introduces ranking bias, I ran **360 unconstrained, full-text consumer chats** across `gpt-6.2-sol`, `gemini-4-carbon`, and `gemini-4-hydrogen` (30 stratified English keywords x 4 separate buyer sessions x 3 live grounded models) with zero formatting rules, extracted rankings via 360 deterministic passes, and compared the winners head-to-head against **90 single-call `Codebook v6` probes**.
 
-All 360 raw chat transcripts and 90 paired Codebook outputs are committed in [`public/ground-truth-30.json`](./public/ground-truth-30.json). Read the full methodology and limitations at **[www.fullmention.com/research/](https://www.fullmention.com/research/)**.
-
-![Empirical Ground-Truth Study - 360 Real Chats vs. 90 Codebook v6 Probes](./docs/screenshots/ground-truth-360-chats.png)
+All 360 raw chat transcripts and 90 paired Codebook outputs are committed in [`public/ground-truth-30.json`](./public/ground-truth-30.json). Full methodology and limitations: **[www.fullmention.com/research/](https://www.fullmention.com/research/)** (raw markdown: **[research.md](https://www.fullmention.com/research.md)**).
 
 ### 1. Market-Share Fidelity Across 3 Verticals (120 Real Chats vs. 30 Probes Each)
 
@@ -99,9 +99,7 @@ All 360 raw chat transcripts and 90 paired Codebook outputs are committed in [`p
 
 ### 3. Full 300-Keyword Live Production Dataset (`900` Calls / `3,600` Buyer Prompts)
 
-Every pre-loaded benchmark in [`public/benchmarks-900-live.json`](./public/benchmarks-900-live.json) comes from **100% real live OpenAI and Google Gemini API calls** (zero synthetic or PRNG data):
-
-![Live 100-Keyword Stripe Benchmark - 300 Grounded API Calls](./docs/screenshots/live-benchmark-stripe.png)
+Every pre-loaded benchmark in [`public/benchmarks-900-live.json`](./public/benchmarks-900-live.json) comes from **100% real live OpenAI and Google Gemini API calls** (zero synthetic data):
 
 | 100-Keyword Industry Benchmark (`300` Calls / `1,200` Prompts Each) | Target Commercial SoV | Pure Text Output Tokens | Avg Output / Prompt | Actual 3-Model Spend |
 | :--- | :---: | :---: | :---: | :---: |
@@ -110,34 +108,27 @@ Every pre-loaded benchmark in [`public/benchmarks-900-live.json`](./public/bench
 | **Retail & E-Commerce - `Sephora` (`100` keywords)** | **9.5%** | `77,793` tok | `65` tok / prompt | **`$6.18`** |
 | **TOTAL (`300` Keywords / `900` Calls / `3,600` Prompts)** | - | **`211,473` tok** | **`59` tok / prompt** | **`$17.87`** *(vs. ~$212 naive)* |
 
-> **Free Google Search Grounding Quota:** Standard Google Gemini API keys include **5,000 free grounded Google Search calls per month** across Flash and Flash-Lite models. Because each `Codebook v6` call covers 4 buyer prompts, **1,000 keywords across both Gemini channels (`2,000` calls = `8,000` buyer prompts) incur `$0.00` in search tool fees**.
+---
+
+## Where Compression Trades Off & The 98/2 Hybrid Pattern
+
+No compression protocol is lossless. Three concrete boundaries to test against:
+
+1. **Quantitative Ranks vs. Qualitative Prose:** `Codebook v6` measures *who* ranks in positions 1 to 8 across `A1..A4` and *which URLs* grounded the answer, not paragraph-level brand framing. In production, pair it in a **98/2 Hybrid Funnel**: run `Codebook v6` across 100% of your keywords for macro radar, then run unconstrained full-chat probes (`--mode hybrid --deep-dive-gaps 15`) on only the top 15-20 gap keywords where you need qualitative copy/positioning forensics (~90% total cost savings vs. 100% full chats).
+2. **Retail Multi-Search Variance (`94.01%` vs. `99.06%`):** In B2B SaaS and Fintech, 1 grounded web search matches 4 uncapped searches at 98.7% to 99.1% cosine similarity. In fragmented retail/e-commerce queries with dozens of SKUs, capping search fan-out yields 94.01% macro cosine with minor single-prompt long-tail rank jitter.
+3. **Stateless API vs. Personalized Chat History:** Both control chats and `Codebook v6` probes measure clean, stateless grounded API responses without personal cookies or user memory.
 
 ---
 
-## The 98/2 Hybrid Workflow: Macro Radar + Stage-2 Full-Chat Deep Dives
+## Reproduce or Test the Concept Yourself
 
-Paying for 1,300 words of prose across 1,000 keywords every week wastes ~95% of your budget when most keywords only require rank, Share-of-Voice, and citation monitoring. Conversely, relying *only* on integer rank codes leaves out qualitative prose on the **15 to 20 high-priority gap keywords** where competitors beat you and you need to know *why*.
+### Option 1: Steal the Prompt Directly (No Repo Needed)
 
-FullMention supports a built-in **2-Stage Hybrid Funnel** in both the Web App and CLI:
+Copy [`src/core/prompt.ts`](./src/core/prompt.ts) and [`src/core/parser.ts`](./src/core/parser.ts) into your own Python, Node, or notebook script and benchmark `Codebook v6` against unconstrained full chats on your own vertical.
 
-1. **Stage 1 - Macro Radar (`Codebook v6` across 100% of keywords):** Scan 100 to 1,000+ keywords (`~$58.90` live / `~$36` batch for 1,000 kws) to map Share of Voice, competitor podiums, and 0-token citation gaps.
-2. **Stage 2 - Micro Forensics (`Full-Chat Deep Dives` on Top 15-20 Gap Keywords):** Fire unconstrained, natural consumer prompts (`A1..A4`, zero formatting constraints) on your top low-SoV gaps (`~$3.50` for 20 keywords on `A1` across 3 models) to capture qualitative brand framing, competitor `#1` win arguments, and outdated facts/hallucinations.
-   - **In the Web UI ([app.fullmention.com](https://app.fullmention.com)):** Click any keyword row to open the inspector drawer, pick an angle (`A1..A4`), and click **Run Live Full-Chat Deep Dive** (pre-captured transcripts are also viewable with 0 API keys on all 30 Ground-Truth keywords). Captured chats are stored in `rows[].fullChats` inside your exported JSON.
-   - **In the CLI (`--mode hybrid`):** Automatically scans your full keyword list with `Codebook v6`, selects the top `N` lowest-SoV gap keywords, and runs unconstrained full-chat deep dives on them in a single pass.
+### Option 2: Run Locally via Native Node CLI (`Node.js >= 22.18.0`)
 
----
-
-## Test the Concept Yourself (Web Explorer, CLI & Self-Hosting)
-
-Want to audit the raw data or test `Codebook v6` on your own keywords? The repo includes a lightweight interactive web explorer and a native Node CLI (MIT licensed):
-
-### 1. Interactive Web Explorer (No Install)
-
-Open **[https://app.fullmention.com](https://app.fullmention.com)** to inspect all 900 pre-loaded live API probes and 360 real consumer chats immediately. If you want to test your own 1 to 2,500 keywords in the browser, you can optionally paste your own OpenAI / Gemini key (keys stay strictly in browser tab RAM and pass through a stateless zero-DB Cloudflare Worker; completed rows checkpoint locally in browser `IndexedDB`).
-
-### 2. Local CLI & Verification (`Node.js >= 22.18.0`)
-
-Node 22.18+ executes TypeScript natively - no extra build step is required to run the CLI:
+Node 22.18+ executes TypeScript natively with zero extra build step:
 
 ```bash
 git clone https://github.com/riisager/fullmention-token-saver.git
@@ -148,10 +139,10 @@ npm install
 npm run typecheck
 npm test
 
-# Preview API calls & token/cost savings with zero API spend (--dry-run)
+# Preview exact API call & token/cost math with zero API spend (--dry-run)
 npm run scan -- --preset fintech_stripe --dry-run
 
-# Run a standard Codebook v6 batch scan (auto-resumes from --out JSON if interrupted)
+# Run a Codebook v6 batch scan on your own keywords (auto-resumes from --out JSON)
 OPENAI_API_KEY="sk-..." GEMINI_API_KEY="AIza..." npm run scan -- \
   --brand "Stripe" \
   --domain "stripe.com" \
@@ -168,9 +159,6 @@ OPENAI_API_KEY="sk-..." GEMINI_API_KEY="AIza..." npm run scan -- \
   --deep-dive-gaps 15 \
   --angles A1 \
   --out stripe-hybrid.json
-
-# Start the local Vite + Cloudflare Worker development server
-npm run dev
 ```
 
 #### CLI Flag Reference (`npm run scan -- <flags>`)
@@ -193,25 +181,19 @@ npm run dev
 | `--csv <path.csv>` | Optional flat CSV summary output path | - |
 | `--dry-run` | Print exact call & token/cost estimate without calling external APIs | `false` |
 
-### 3. Deploy Your Own Stateless Cloudflare Worker (Free Tier)
+### Option 3: Reference Web Explorer (No Install)
 
-Because the Worker uses zero storage bindings, deploying to your own Cloudflare account takes one click or one command:
-
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/riisager/fullmention-token-saver)
-
-```bash
-npm run deploy
-```
+If you want to inspect all 360 real chats and 900 live probes interactively - or test the protocol on your own keywords without writing glue code - a stateless reference runner is hosted at **[https://app.fullmention.com](https://app.fullmention.com)** (optional API keys stay strictly in browser tab RAM and pass through a zero-database Cloudflare Worker).
 
 ---
 
-## Clean 5-Layer Repository Architecture
+## Repository Architecture
 
-`src/core/` has zero runtime dependencies (no Cloudflare, Node, or React imports), and `src/providers/` uses only Web-Standard `fetch()` so both the Cloudflare Worker and Node CLI share one single source of truth with strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`, `0` `any` casts):
+`src/core/` has zero runtime dependencies (no Cloudflare, Node, or React imports), and `src/providers/` uses only Web-Standard `fetch()` with strict TypeScript (`strict: true`, `noUncheckedIndexedAccess: true`, `0` `any` casts):
 
 ```text
 src/
-├── core/                      # Pure, zero-dependency Token-Saver domain & math layer
+├── core/                      # Pure, zero-dependency Codebook v6 prompt & parser library
 │   ├── types.ts               # Canonical domain types (Codebook, FullChatDeepDive, SoV, KPIs)
 │   ├── prompt.ts              # >1,400-token Codebook v6 prompt + natural Stage-2 buyer prompts
 │   ├── parser.ts              # 6-line ID-Codebook decoder & rank-decay SoV calculator
@@ -224,22 +206,17 @@ src/
 │   ├── openai.ts              # OpenAI /v1/responses Codebook + Full-Chat client & decoder
 │   ├── gemini.ts              # Google Gemini :generateContent Codebook + Full-Chat client
 │   └── index.ts               # Unified provider dispatcher shared by Worker and CLI
-├── benchmarks/                # 100% real API datasets (zero synthetic PRNG code)
+├── benchmarks/                # 100% real API datasets (zero synthetic data)
 │   ├── catalog/               # Pure 100-keyword catalogs: sephora.ts, hubspot.ts, stripe.ts
 │   ├── presets.ts             # Hydrates all 900 real live API calls through core/parser.ts
 │   └── groundTruth.ts         # 30-keyword / 360-real-chat Ground-Truth validation metadata
-├── cli/                       # Native Node 22.18+ CLI & GitHub Actions batch scanner
+├── cli/                       # Native Node 22.18+ CLI batch scanner
 │   ├── args.ts                # Argument parser, .dev.vars loader & help reference
 │   └── scan.ts                # Parallel worker-pool, checkpoint resume & --mode hybrid runner
-├── worker/                    # 100% Stateless Zero-Storage BYOK Cloudflare Worker
+├── worker/                    # Stateless zero-database Cloudflare Worker proxy
 │   ├── env.ts                 # Explicit zero-database Worker environment contract
 │   └── index.ts               # Hono routes (/api/health, /api/estimate, /api/verify-key, /api/probe, /api/full-chat)
-└── app/                       # Modular React 19 UI (Light Mode default + Dark Mode toggle)
-    ├── pages/                 # VisualGuidePage, BenchmarkPage, GroundTruthPage, MatrixPage, LiveRunnerPage, ArchitecturePage
-    ├── components/            # BrandLogo, Primitives, Sidebar, CodebookDrawer, FullChatDeepDivePanel, Leaderboards & Drawers
-    ├── hooks/                 # useTheme & useByokRunner (worker-pool + IndexedDB checkpoints)
-    ├── lib/                   # idbStore.ts, probeClient.ts & browser download exporters
-    └── App.tsx                # Top-level application shell
+└── app/                       # Reference React 19 UI for inspecting datasets & running test batches
 .github/workflows/ci.yml       # Automated typecheck, 18 Vitest tests, CLI dry-run & build CI
 tests/                         # 6 Vitest suites: parser, serializers, providers, worker, CLI & benchmarks
 public/
@@ -249,24 +226,12 @@ public/
 
 ---
 
-## Free Guides, Research Study & 16 Offline AI Analysis Skills (`fullmention.com`)
+## Author & License
 
-Visit **[www.fullmention.com](https://www.fullmention.com)** for free documentation and offline prompt skills built specifically for this MIT JSON format:
+Published under MIT by **Søren Riisager** (20+ years in technical SEO and web architecture):
 
-- **[2-Minute BYOK Setup Guide](https://www.fullmention.com/blog/2-minute-byok-setup-guide/):** Step-by-step instructions to claim Google's 5,000 free monthly Gemini Search groundings, run 100 to 1,000+ keywords in Browser RAM or via GitHub Actions cron, and combine `Codebook v6` with Full-Chat Deep Dives.
-- **[360-Chat Empirical Research Study](https://www.fullmention.com/research/):** Full experimental design, `Codebook v5 -> v6` multi-category calibration, token anatomy, and engineering trade-offs.
-- **[16 Free Claude / ChatGPT / Cursor Analysis Skills](https://www.fullmention.com/skills/):** Attach your exported `fullmention-<domain>-benchmark.json` snapshot to Claude, ChatGPT, or Cursor with our offline skills - including **[Gap Analysis](https://www.fullmention.com/skills/gap-analysis/)**, **[Full-Chat Context & Positioning Audit](https://www.fullmention.com/skills/full-chat-context-audit/)**, **[Competitor Citation Advantage](https://www.fullmention.com/skills/competitor-citation-advantage/)**, **[30-Day Action Plan](https://www.fullmention.com/skills/30-day-action-plan/)**, and the **[Local SQLite + BI Dashboard Starter](https://www.fullmention.com/skills/starter-prompt-card-grid-bi-dashboard/)**.
-
----
-
-## Author & Related Free SEO / AI Micro-Tools
-
-Created by **Søren Riisager** (20+ years in technical SEO, web architecture, and AI search visibility):
-
+- **Protocol Spec & 360-Chat Study:** [www.fullmention.com](https://www.fullmention.com) · [www.fullmention.com/research/](https://www.fullmention.com/research/)
 - **LinkedIn:** [linkedin.com/in/riisager](https://www.linkedin.com/in/riisager)
-- **Riisager's Toolbox (`tulabot.com`):** [tulabot.com](https://tulabot.com) - fast, free, no-login technical SEO & AI utilities (Bulk HTTP Status & Redirect Checker for 100k+ URLs, AI Redirect Mapper, Webpage-to-Markdown, and unpersonalized SERP tools)
-- **FullMention Guides & Research:** [www.fullmention.com](https://www.fullmention.com)
+- **Other Technical SEO Utilities:** [tulabot.com](https://tulabot.com)
 
-## License
-
-MIT License - Copyright (c) 2026 [Søren Riisager](https://www.linkedin.com/in/riisager) ([fullmention.com](https://www.fullmention.com) · [tulabot.com](https://tulabot.com)). See [LICENSE](./LICENSE).
+MIT License - Copyright (c) 2026 [Søren Riisager](https://www.linkedin.com/in/riisager). See [LICENSE](./LICENSE).
