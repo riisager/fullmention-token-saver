@@ -126,6 +126,7 @@ export async function runCliScan(opts: CliScanOptions): Promise<AggregatedBenchm
           brandName: opts.brandName,
           ownedAliases: opts.ownedAliases,
           isGeminiSearchFree,
+          noSearch: opts.noSearch,
         });
 
         completedMap.set(id, {

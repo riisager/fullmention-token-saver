@@ -24,6 +24,14 @@ export interface ProviderProbeInput {
   brandName: string;
   ownedAliases: string[];
   isGeminiSearchFree: boolean;
+  /** Optional override for benchmarking alternative codebook prompt revisions (e.g. v7). */
+  systemPromptOverride?: string;
+  /** Optional prompt cache key version tag (defaults to "v6"). */
+  cacheKeyVersion?: string;
+  /** Optional sampling temperature override (used for N>1 noise-floor / consensus runs). */
+  temperatureOverride?: number;
+  /** Optional parametric ("Brain-Only") mode: disables live web search tools ($0 search cost). */
+  noSearch?: boolean;
 }
 
 export interface ProviderProbeOutput {
@@ -81,19 +89,30 @@ export async function fetchWithTransientRetry(
   maxAttempts = 3
 ): Promise<Response> {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-    const resp = await fetch(url, {
-      ...init,
-      signal: AbortSignal.timeout(90_000),
-    });
-    if (resp.ok) return resp;
+    try {
+      const resp = await fetch(url, {
+        ...init,
+        signal: AbortSignal.timeout(180_000),
+      });
+      if (resp.ok) return resp;
 
-    if ((resp.status === 429 || resp.status >= 500) && attempt < maxAttempts) {
-      await new Promise((resolve) => setTimeout(resolve, 1500 * attempt));
-      continue;
+      if ((resp.status === 429 || resp.status >= 500) && attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 2000 * attempt));
+        continue;
+      }
+
+      const errText = await resp.text();
+      throw new Error(`${label} HTTP ${resp.status}: ${errText.slice(0, 240)}`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      const isRetryable =
+        /timeout|aborted|network|fetch failed|ECONNRESET|ETIMEDOUT/i.test(msg);
+      if (isRetryable && attempt < maxAttempts) {
+        await new Promise((resolve) => setTimeout(resolve, 2500 * attempt));
+        continue;
+      }
+      throw err;
     }
-
-    const errText = await resp.text();
-    throw new Error(`${label} HTTP ${resp.status}: ${errText.slice(0, 240)}`);
   }
 
   throw new Error(`${label} failed after ${maxAttempts} attempts`);

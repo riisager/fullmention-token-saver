@@ -1,13 +1,13 @@
-# Codebook v6: Compressing Grounded AI Visibility Tracking by 95.6% (Prove Me Wrong)
+# Codebook v7.1: Compressing Grounded AI Visibility Tracking by 95.6% (Prove Me Wrong)
 
-> **Hypothesis:** You do not need four 1,300-token grounded LLM essays per keyword to measure real brand Share of Voice across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)**. Multiplexing 4 buyer intents onto **1 live web search** with a **6-line integer-mapped codebook (`Codebook v6`)** and harvesting citations from native grounding metadata at **0 output tokens** cuts pure text output tokens by **95.6%** and web searches by **95.9%** while preserving **94.0% to 99.1%** macro Share-of-Voice cosine similarity against **360 unconstrained consumer AI chats**.
+> **Hypothesis:** You do not need four 1,300-token grounded LLM essays per keyword to measure macro Share of Voice across **ChatGPT (`gpt-6.2-sol`)**, **Google Gemini App (`gemini-4-carbon`)**, and **Google AI Overviews (`gemini-4-hydrogen`)**. Multiplexing 4 buyer intents onto **1 live web search** with a **6-line integer-mapped codebook** and harvesting citations from native grounding metadata at **0 output tokens** cuts pure text output tokens by **95.6%** and web searches by **95.9%**, turning an expensive 15-topic microscope into a wide market radar across 1,000+ keywords (paired with full chats on the top 20 gaps).
 
 [![CI](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml/badge.svg)](https://github.com/riisager/fullmention-token-saver/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0284c7.svg)](./LICENSE)
 [![Protocol Spec](https://img.shields.io/badge/Protocol_Spec-fullmention.com-2563eb.svg)](https://www.fullmention.com/)
 [![360-Chat Study](https://img.shields.io/badge/360--Chat_Study-fullmention.com%2Fresearch-0f766e.svg)](https://www.fullmention.com/research/)
 
-**Prove me wrong:** Nothing here is for sale. Copy the exact [`Codebook v6` system prompt](./src/core/prompt.ts) into your own Python, Node, or notebook script, test it head-to-head against unconstrained chats on your hardest vertical (non-English, local SEO, YMYL, or dense e-commerce), and [open an issue](https://github.com/riisager/fullmention-token-saver/issues) with any counter-example where the compression distorts real-world rankings.
+**Prove me wrong:** Nothing here is for sale. Copy the exact [`Codebook v7.1` system prompt](./src/core/prompt.ts) into your own Python, Node, or notebook script, test it head-to-head against unconstrained chats on your hardest vertical (non-English, local SEO, YMYL, or dense e-commerce), and [open an issue](https://github.com/riisager/fullmention-token-saver/issues) with any counter-example where the compression distorts real-world rankings.
 
 ---
 
@@ -108,15 +108,61 @@ Every pre-loaded benchmark in [`public/benchmarks-900-live.json`](./public/bench
 | **Retail & E-Commerce - `Sephora` (`100` keywords)** | **9.5%** | `77,793` tok | `65` tok / prompt | **`$6.18`** |
 | **TOTAL (`300` Keywords / `900` Calls / `3,600` Prompts)** | - | **`211,473` tok** | **`59` tok / prompt** | **`$17.87`** *(vs. ~$212 naive)* |
 
+### 4. Independent Held-Out Validation + `N=3` Noise Floor (`v6`/`v7` Held-Out vs. `v7.1` In-Sample)
+
+Following independent community peer review of `ground-truth-30.json`, I ran a **strictly held-out benchmark** across **10 brand-new keywords** (`0%` overlap with Stripe/HubSpot/Sephora) spanning two opposite market structures:
+- **Short-Head / Concentrated:** Challenger Dev SaaS (`Supabase`, 5 keywords x 2 models = 10 cells)
+- **Long-Tail / Hyper-Fragmented:** Luxury Hospitality (`Aman Resorts`, 5 keywords x 2 models = 10 cells)
+
+Every cell ran **`N=3` unconstrained full-text chats per angle (`240` full chats total)** to measure the **native LLM noise floor (`Run i vs. Run j`)**. **`v6` and `v7` are strictly held-out** on these 20 cells. **`v7.1` (adaptive short-head vs. long-tail)** was written *after* inspecting those 20 cells and is therefore reported separately as an **in-sample follow-up** (all 380 raw calls committed in [`public/heldout-v7-validation.json`](./public/heldout-v7-validation.json)).
+
+#### Overall 20-Cell Comparison (`gpt-6.2-sol` + `gemini-4-carbon`)
+
+| Arm & Evaluation Split | Target MAE | Bias | Top-1 Match | Top-3 Overlap | Recall (Unw / Wtd) | Output Tokens | API Cost |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Native Full-Chat Noise Floor (`Run i vs j`)** | **1.51 pp** | `0.00` | **85.0%** | **79.4%** | **73.8% / 88.3%** | `122,585` *(1x)* | `$8.56` *(1x)* |
+| **Codebook v6 (`N=1`, strictly held-out)** | **`3.72 pp`** | `+1.21` | `60.0%` | `55.0%` | `33.3% / 59.6%` | `4,483` *(-96.3%)* | `$0.52` *(-93.9%)* |
+| **Codebook v7 (`N=1`, strictly held-out)** | `4.14 pp` | `-1.05` | `60.0%` | `55.0%` | `40.1% / 64.5%` | `6,283` *(-94.9%)* | `$0.57` *(-93.3%)* |
+| **Codebook v7 (`N=3` Consensus, held-out)** | `3.91 pp` | `-1.15` | `60.0%` | `55.0%` | `45.7% / 68.9%` | `19,040` *(-84.5%)* | `$1.73` *(-79.8%)* |
+| **Codebook v7.1 (`N=3` Consensus, in-sample)** | `3.48 pp` *(runs: 2.95, 3.57, 3.92)* | `+0.42` | `65.0%` | `55.0%` | `40.7% / 68.1%` | `15,829` *(-87.1%)* | `$1.63` *(-81.0%)* |
+
+#### Short-Head vs. Long-Tail Reality Check
+
+| Market Structure (10 Cells Each) | Noise Floor (MAE / Top-1) | `v6 (N=1)` Held-Out | `v7 (N=1)` Held-Out | `v7.1 (N=3)` In-Sample |
+| :--- | :---: | :---: | :---: | :---: |
+| **Short-Head (Dev SaaS / `Supabase`)** | `2.12 pp` / `93.3%` | **`3.08 pp`** / **100% Top-1** | `5.27 pp` / **100% Top-1** | `3.73 pp` / **100% Top-1** |
+| **Long-Tail (Luxury Hospitality / `Aman`)** | `0.90 pp` / `76.7%` | `4.37 pp` / `20%` Top-1 | `3.01 pp` / `20%` Top-1 | `3.23 pp` / `30%` Top-1 |
+
+- **Non-zero long-tail caveat:** In Luxury Hospitality, `aman.com` had `0%` full-chat share in 6 of 10 cells (pulling average MAE down). On the 4 non-zero cells where Aman appeared (`12.6%` avg share), codebook error was `5 to 8 pp` high, and single-search Top-1 bias persisted across repeated runs (e.g. `rosewoodhotels.com` 3x vs. `grandvelas.com` 3x in full chats). Repeating `N=3` reduces stochastic variance and boosts recall, **not** systematic single-search bias.
+- **Category-leader radar, not a long-tail ruler:** Use Codebook compression as a wide category-level radar across 1,000+ keywords (solving the 15-topic sampling blind spot of expensive full-chat trackers), then run unconstrained full chats on the top 15-20 gap keywords or long-tail niches where single-keyword precision matters.
+- **Gemini API Grounding Discovery (Fixed in `src/providers/gemini.ts`):** During this benchmark, Google's legacy `:generateContent` endpoint returned empty `groundingMetadata` (`0` reported searches) on compact 6-line codebooks because inline prose citations (`annotations`) were absent, even though Gemini still executed billed live Google Searches internally. Migrating `src/providers/gemini.ts` to Google's new **`/v1beta/interactions`** endpoint (`tools: [{ type: "google_search" }]`, `thinking_level: "low"`) exposes the true `google_search_call` fan-out queries and exact `usage.grounding_tool_count` billing counter at `0` extra output tokens.
+
+### 5. Parametric ("Brain-Only", `0` Web Searches) vs. Live Web Grounding
+
+Because live web search tool calls (`$10-$14` per 1,000 searches) dominate API spend once output tokens are compressed, I tested a strictly held-out **`--no-search` (Parametric / Brain-Only)** variant of `Codebook v6` across all 20 held-out cells (`10` `gpt-6.2-sol` + `10` `gemini-4-carbon`, `0` web searches) against the same `240` live grounded full chats. All 20 raw responses are committed in [`public/parametric-vs-grounded-20.json`](./public/parametric-vs-grounded-20.json).
+
+| Segment (20 Strictly Held-Out Cells) | Brain-Only MAE (`0` Searches) | Grounded `v6` MAE (`1` Search) | Brain-Only Top-1 / Top-3 | Brain-Only Cost / 1,000 Kws |
+| :--- | :---: | :---: | :---: | :---: |
+| **ALL 20 CELLS (`gpt-6.2-sol` + `gemini-4-carbon`)** | **`3.20 pp`** *(+1.09 bias)* | `3.72 pp` *(+1.21 bias)* | `60.0%` / **`58.3%`** | **`$4.40`** *(-99.5% vs. full chat)* |
+| **OpenAI (`gpt-6.2-sol`, 10 cells)** | **`2.46 pp`** *(+0.38 bias)* | `3.73 pp` *(+1.64 bias)* | `60.0%` / `56.7%` | **`$7.05`** *(-98.4% vs. full chat)* |
+| **Gemini (`gemini-4-carbon`, 10 cells)** | `3.94 pp` *(+1.81 bias)* | **`3.71 pp`** *(+0.77 bias)* | `60.0%` / **`60.0%`** | **`$1.74`** *(-99.6% vs. full chat)* |
+| **Short-Head (Dev SaaS / `Supabase`, 10 cells)** | **`3.08 pp`** | **`3.08 pp`** | `90.0%` / `73.3%` | **`$3.82`** |
+| **Long-Tail (Hospitality / `Aman`, 10 cells)** | **`3.32 pp`** | `4.37 pp` | **`30.0%`** / **`43.3%`** | **`$4.97`** |
+
+**Why this matters (and what Brain-Only misses):**
+- **3-Layer Funnel:** Run `--no-search` (`$1.74-$7.05` / 1,000 kws) to map **parametric brand memory** across 5,000-10,000 keywords, run grounded `Codebook` (`$36-$59` / 1,000 kws) to capture **live web grounding, cited URLs, fan-out queries, and RAG Lift (`Grounded - Brain-Only`)**, and run unconstrained full chats on the top 15-20 gap keywords.
+- **Honest trade-off of `--no-search`:** Brain-Only produces `0` cited URLs, `0` fan-out queries, and cannot see recent 2026 product launches, pricing changes, or fresh SEO/PR wins. Use it to separate *training-data brand authority* from *live search/RAG lift*.
+
 ---
 
 ## Where Compression Trades Off & The 98/2 Hybrid Pattern
 
-No compression protocol is lossless. Three concrete boundaries to test against:
+No compression protocol is lossless. Four empirical boundaries verified across both `ground-truth-30.json` and `heldout-v7-validation.json`:
 
-1. **Quantitative Ranks vs. Qualitative Prose:** `Codebook v6` measures *who* ranks in positions 1 to 8 across `A1..A4` and *which URLs* grounded the answer, not paragraph-level brand framing. In production, pair it in a **98/2 Hybrid Funnel**: run `Codebook v6` across 100% of your keywords for macro radar, then run unconstrained full-chat probes (`--mode hybrid --deep-dive-gaps 15`) on only the top 15-20 gap keywords where you need qualitative copy/positioning forensics (~90% total cost savings vs. 100% full chats).
-2. **Retail Multi-Search Variance (`94.01%` vs. `99.06%`):** In B2B SaaS and Fintech, 1 grounded web search matches 4 uncapped searches at 98.7% to 99.1% cosine similarity. In fragmented retail/e-commerce queries with dozens of SKUs, capping search fan-out yields 94.01% macro cosine with minor single-prompt long-tail rank jitter.
-3. **Stateless API vs. Personalized Chat History:** Both control chats and `Codebook v6` probes measure clean, stateless grounded API responses without personal cookies or user memory.
+1. **Quantitative Ranks vs. Qualitative Prose:** `Codebook` measures *who* ranks in positions 1 to 8 across `A1..A4` and *which URLs / fan-out queries* grounded the answer, not paragraph-level brand framing. In production, pair it in a **98/2 Hybrid Funnel**: run `Codebook` across 100% of your keywords for macro radar, then run unconstrained full-chat probes (`--mode hybrid --deep-dive-gaps 15`) on only the top 15-20 gap keywords where you need qualitative copy/positioning forensics (~90% total cost savings vs. 100% full chats).
+2. **Category-Leader Radar vs. Long-Tail Precision:** On concentrated short-head categories (Dev SaaS, Fintech), held-out `v6` hits **100% Top-1 (`10/10`)** at `3.08 pp` MAE. On hyper-fragmented long-tail categories with hundreds of independent properties (Luxury Hospitality), single-search compression drops to **20%-30% Top-1** with systematic pick bias (`5-8 pp` error on non-zero challenger cells). `N=3` consensus cuts variance and improves recall, but does not fix systematic single-search bias - use full chats for single-keyword long-tail measurement.
+3. **Zero-Prose Citation Metadata:** Compact codebooks omit prose sentences, so Gemini's legacy `:generateContent` hides search metadata; use the `/v1beta/interactions` endpoint (default in `src/providers/gemini.ts`) to capture `google_search_call` fan-out queries and true `grounding_tool_count`.
+4. **Stateless API vs. Personalized Chat History:** Both control chats and `Codebook` probes measure clean, stateless grounded API responses without personal cookies or user memory.
 
 ---
 
@@ -180,6 +226,7 @@ OPENAI_API_KEY="sk-..." GEMINI_API_KEY="AIza..." npm run scan -- \
 | `--out <path.json>` | Output JSON path (also used for incremental checkpoint resume) | `fullmention-results.json` |
 | `--csv <path.csv>` | Optional flat CSV summary output path | - |
 | `--dry-run` | Print exact call & token/cost estimate without calling external APIs | `false` |
+| `--no-search` | Parametric ("Brain-Only") mode: disables live web search (`$0` search cost) | `false` |
 
 ### Option 3: Reference Web Explorer (No Install)
 
@@ -204,7 +251,7 @@ src/
 ├── providers/                 # Runtime-agnostic Web-Standard fetch() clients & decoders
 │   ├── shared.ts              # Transient retry backoff & grounding citation deduplication
 │   ├── openai.ts              # OpenAI /v1/responses Codebook + Full-Chat client & decoder
-│   ├── gemini.ts              # Google Gemini :generateContent Codebook + Full-Chat client
+│   ├── gemini.ts              # Google Gemini /v1beta/interactions Codebook + Full-Chat client
 │   └── index.ts               # Unified provider dispatcher shared by Worker and CLI
 ├── benchmarks/                # 100% real API datasets (zero synthetic data)
 │   ├── catalog/               # Pure 100-keyword catalogs: sephora.ts, hubspot.ts, stripe.ts
@@ -220,8 +267,10 @@ src/
 .github/workflows/ci.yml       # Automated typecheck, 18 Vitest tests, CLI dry-run & build CI
 tests/                         # 6 Vitest suites: parser, serializers, providers, worker, CLI & benchmarks
 public/
-├── benchmarks-900-live.json   # All 900 real live grounded Codebook v6 API responses (3 x 100 kws)
-└── ground-truth-30.json       # 360 real live consumer chat excerpts + 90 Codebook v6 outputs
+├── benchmarks-900-live.json     # All 900 real live grounded Codebook v6 API responses (3 x 100 kws)
+├── ground-truth-30.json         # 360 real live consumer chat excerpts + 90 Codebook v6 outputs
+├── heldout-v7-validation.json   # 20-cell independent held-out + N=3 noise floor (v6/v7 vs v7.1)
+└── parametric-vs-grounded-20.json # 20-cell strictly held-out Brain-Only (0 searches) vs Grounded
 ```
 
 ---

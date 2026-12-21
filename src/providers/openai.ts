@@ -147,6 +147,24 @@ export async function runOpenAiCodebookProbe(
   const t0 = Date.now();
   const userPrompt = `Search Topic / Keyword: "${input.keyword}"\nTarget Market / Country: ${input.country}\nUser Language: ${input.language}`;
 
+  const requestBody: Record<string, unknown> = {
+    model: spec.model,
+    prompt_cache_key: `fm_oss_${input.cacheKeyVersion ?? "v7.1"}${input.noSearch ? "_parametric" : ""}_${spec.model}`,
+    input: [
+      {
+        role: "developer",
+        content: input.systemPromptOverride ?? UNIVERSAL_GROUNDED_CODEBOOK_PROMPT,
+      },
+      { role: "user", content: userPrompt },
+    ],
+  };
+
+  if (!input.noSearch) {
+    requestBody.max_tool_calls = 1;
+    requestBody.tools = [{ type: "web_search_preview", search_context_size: "low" }];
+    requestBody.include = ["web_search_call.action.sources"];
+  }
+
   const resp = await fetchWithTransientRetry(
     "https://api.openai.com/v1/responses",
     {
@@ -155,17 +173,7 @@ export async function runOpenAiCodebookProbe(
         Authorization: `Bearer ${input.apiKey}`,
         "Content-Type": "application/json",
       },
-      body: JSON.stringify({
-        model: spec.model,
-        prompt_cache_key: `fm_oss_v6_${spec.model}`,
-        max_tool_calls: 1,
-        tools: [{ type: "web_search_preview", search_context_size: "low" }],
-        include: ["web_search_call.action.sources"],
-        input: [
-          { role: "developer", content: UNIVERSAL_GROUNDED_CODEBOOK_PROMPT },
-          { role: "user", content: userPrompt },
-        ],
-      }),
+      body: JSON.stringify(requestBody),
     },
     `OpenAI ${spec.model}`
   );

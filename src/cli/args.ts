@@ -36,6 +36,7 @@ export interface CliScanOptions {
   outJsonPath: string;
   outCsvPath?: string;
   dryRun: boolean;
+  noSearch: boolean;
   openaiKey: string;
   geminiKey: string;
 }
@@ -91,6 +92,7 @@ Flags:
   --out <path.json>        JSON output path with incremental checkpointing (default: fullmention-results.json)
   --csv <path.csv>         Optional CSV export path
   --dry-run                Print token & cost estimate without calling LLM APIs
+  --no-search              Parametric ("Brain-Only") mode: disables live web search ($0 search cost)
   --help                   Show this help message
 
 Environment variables (or .dev.vars):
@@ -121,6 +123,7 @@ export function resolveCliOptions(
       out: { type: "string" },
       csv: { type: "string" },
       "dry-run": { type: "boolean", default: false },
+      "no-search": { type: "boolean", default: false },
       help: { type: "boolean", default: false },
     },
     allowPositionals: false,
@@ -225,6 +228,7 @@ export function resolveCliOptions(
     outJsonPath: (values.out ?? "fullmention-results.json").trim(),
     outCsvPath: values.csv?.trim(),
     dryRun: Boolean(values["dry-run"]),
+    noSearch: Boolean(values["no-search"]),
     openaiKey,
     geminiKey,
   };
